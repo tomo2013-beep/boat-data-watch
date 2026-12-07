@@ -6,11 +6,12 @@
 :root{font-family:system-ui,sans-serif;color:#102338;background:#edf3f6;line-height:1.6;--accent:#00615b;--muted:#43566c;--red:#9c2421;--line:#d3e0e7}
 *{box-sizing:border-box}body{margin:0}main{max-width:930px;margin:auto;padding:16px}header{background:#102f44;color:#fff;padding:28px 24px;border-radius:18px;margin-bottom:16px}header p{margin:6px 0 0;color:#d4eaf0}header small{color:#aee4dc}h1{font-size:clamp(24px,5vw,38px);margin:0;line-height:1.2}h2{margin:0 0 8px;font-size:1.22rem}h3{font-size:1.03rem;margin:0}p{margin:6px 0 12px}section{background:#fff;padding:16px;border:1px solid var(--line);border-radius:14px;margin:12px 0}button,.pick{font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center}button[disabled]{opacity:.5;cursor:not-allowed}button.ghost{background:#fff;color:var(--accent)}:focus-visible{outline:3px solid #a45718;outline-offset:3px}input,select,textarea{font:inherit;max-width:100%}select{display:block;width:100%;min-height:44px;padding:6px;border:1px solid #7e95a6;border-radius:9px;background:#fff;color:#102338}textarea{width:100%;min-height:130px}summary{cursor:pointer;min-height:40px;display:list-item;color:#294f69;font-weight:620}.faint,small{color:var(--muted)}.bad{color:var(--red);font-weight:620}.good{color:var(--accent);font-weight:680}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}.card{padding:12px;background:#f3f7fa;border-radius:10px;overflow-wrap:anywhere;min-width:0}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr:focus-visible+.pick{outline:3px solid #a45718;outline-offset:3px}ul,ol{padding-inline-start:24px}li{margin-bottom:5px;overflow-wrap:anywhere}.notice{background:#fff4e7;padding:10px 12px;border-radius:8px}.step{color:#07645d}.mono{font-variant-numeric:tabular-nums;font-weight:650}footer{padding:8px 0 16px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:460px){main{padding:10px}section{padding:12px}header{padding:21px 15px}.grid{grid-template-columns:1fr}.bar>button{flex:1 1 auto}}
 </style></head><body><main>
-<header><small>競艇データ監視室 · 試作 v0.1.0</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · 試作 v0.1.1</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
-<p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。別レースは別に表示されます。</p>
+<p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <input type="file" accept=".json,application/json" id="files" multiple class="sr"><label class="pick" for="files">JSONファイルを選ぶ</label>
 <p id="receipt" role="status" aria-live="polite">ファイルは外部へ送信しません。</p><details id="intakeLog" hidden><summary>読み込みの記録</summary><ul id="messages"></ul></details>
+<details><summary>途中保存と再開</summary><p class="faint">あとで続けるときは、途中保存ファイルを端末に保存。再開時は「JSONファイルを選ぶ」で読み込みます。すでに開いている資料は置き換えません。</p><button id="saveDraft" class="ghost" disabled>途中保存ファイルを保存</button><p id="draftMessage" role="status"></p></details>
 <details><summary>JSONを貼り付けて読み込む</summary><label for="paste">調査JSON（1件ずつ）</label><textarea id="paste" spellcheck="false"></textarea><button id="addPaste" class="ghost">貼り付けたJSONを読む</button></details>
 </section>
 <section aria-labelledby="check"><h2 id="check"><span class="step">2.</span> レースと不足を確認</h2><p id="empty">まだ資料はありません。</p>
@@ -19,10 +20,10 @@
 </div></section>
 <section aria-labelledby="deliver"><h2 id="deliver"><span class="step">3.</span> 要約室に渡す</h2><p class="faint">元の調査JSONと出典を残します。締切後の資料や締切前と確認できない資料は、事前欄と分けます。</p>
 <label id="partialLabel" hidden><input type="checkbox" id="partial"> 未確認の理由を付けて引き継ぐ</label>
-<p id="gate" role="status">JSONを読み込むと引き継げます。</p><div class="bar"><button id="download" disabled>統合JSONを保存</button><button id="copy" class="ghost" disabled>統合JSONをコピー</button></div>
+<p id="gate" role="status">JSONを読み込むと引き継げます。</p><div class="bar"><button id="download" disabled>統合JSONを保存</button><button id="copy" class="ghost" disabled>統合JSONをコピー</button><button id="memo" class="ghost" disabled>要約室向けのメモをコピー</button></div>
 <p id="exportMessage" role="status"></p><textarea id="fallback" aria-label="コピー用の統合JSON" readonly hidden></textarea>
 </section>
-<footer>読み込んだ資料はこのタブのみ。閉じる前に必要な統合JSONを保存してください。予想・買い目・自動送信は行いません。</footer>
+<footer>読み込んだ資料はこのタブのみ。閉じる前に、再開用の途中保存ファイルや要約室用の統合JSONを端末に保存してください。予想・買い目・自動送信は行いません。</footer>
 </main><script>const Watch=(()=>{
 'use strict';
 const spec={athlete:'選手・今節成績',motor:'モーター調査',past_three:'過去3節全走',weather:'気象・水面',odds:'オッズ監査',exhibition:'展示・直前情報'};
@@ -263,23 +264,79 @@ function board(records,id,now=Date.now()){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.0',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.1',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,issues:b.issues,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
   handoff_note:'research_by_source は各資料が申告する事前区分で、監視室が公開時刻を独立保証するものではない。他の3欄を事前予想用に混ぜず、要約室の28工程・14項目監査を継続してください。朝の選別評価や予想は含めません。'};
 }
-return {inspect,board,output,spec,expected,jst};
+const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
+function draft(races,id,now=Date.now()){
+ return {schema:draftSchema,app_version:'0.1.1',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+  races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
+   file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
+  }))}))}))};
+}
+function restore(doc,races){
+ const error=m=>{throw Error(m+'。読み込み前の資料は変更していません。');};
+ if(!obj(doc)||doc.schema!==draftSchema||doc.purpose!=='local_resume_only'||!Array.isArray(doc.races)||!doc.races.length)error('監視室の途中保存ファイルではありません');
+ const next=new Map(races),seen=new Set();let added=0,duplicates=0;
+ for(const g of doc.races){
+  const id=strictID(g?.race_id);
+  if(!id||seen.has(id)||!Array.isArray(g.slots)||!g.slots.length||g.slots.length>Object.keys(spec).length)error('途中保存のレース一覧が不正です');
+  seen.add(id);
+  const records=new Map(next.get(id)?.records),seenTypes=new Set();
+  for(const s of g.slots){
+   const type=s?.type;
+   if(!Object.hasOwn(spec,type)||seenTypes.has(type)||!Array.isArray(s.revisions)||!s.revisions.length||s.revisions.length>12||
+      !Number.isInteger(s.selected)||s.selected<0||s.selected>=s.revisions.length)error(id+' の資料または使用版が不正です');
+   seenTypes.add(type);
+   const old=records.get(type), revisions=old?[...old.revisions]:[]; let savedCurrent=null;
+   for(let i=0;i<s.revisions.length;i++){
+    const r=s.revisions[i],raw=r?.original_json_text;
+    if(typeof raw!=='string'||raw.length>limit||typeof r.file!=='string'||!r.file||r.file.length>180)error(id+' の元資料が不正です');
+    let value,audit;try{value=JSON.parse(raw.replace(/^\uFEFF/,''));audit=inspect(value)}catch{error(id+' の元JSONを読み取れません')}
+    if(audit.id!==id||audit.type!==type||audit.issues.some(x=>x.level==='block'))error(id+' の途中保存と元JSONが一致しません');
+    let idx=revisions.findIndex(x=>x.raw===raw);
+    if(idx<0){
+     if(revisions.length>=12)error(id+' の '+spec[type]+' が12版を超えます');
+     idx=revisions.length;added++;
+     revisions.push({doc:value,audit,file:r.file,raw,received_at_jst:stamp(r.received_at_jst)===null?null:r.received_at_jst});
+    }else duplicates++;
+    if(i===s.selected)savedCurrent=idx;
+   }
+   records.set(type,{current:old?.current??savedCurrent,revisions});
+  }
+  next.set(id,{records});
+ }
+ if(!seen.has(doc.selected_race_id))error('途中保存の選択レースが不正です');
+ return {races:next,selected:doc.selected_race_id,added,duplicates};
+}
+function handoffMemo(p){
+ if(!p||p.schema!=='boat-data-watch-handoff/1.0')return null;
+ const names=m=>Object.keys(m??{}).map(k=>spec[k]??k).join('、')||'なし';
+ return [
+  '【競艇データ分析・要約室への引き継ぎ】',
+  '対象：'+p.race_id+(p.deadline_jst?' ／ 締切予定 '+p.deadline_jst.slice(11,16)+' JST':' ／ 締切予定 未確認'),
+  '添付：boat_data_watch_'+p.race_id+'.json',
+  '状態：'+p.handoff_status+'（未受信：'+p.missing_sources.map(k=>spec[k]??k).join('、').replace(/^$/,'なし')+'）',
+  '締切前と申告された資料：'+names(p.research_by_source)+'。公開時刻の独立確認ではありません。',
+  '参考・事前未確認：'+names(p.reference_only_sources)+' ／ 締切以後：'+names(p.after_cutoff_sources)+' ／ 時刻異常：'+names(p.timestamp_quarantine),
+  '事前未確認・締切以後・時刻異常の資料を事前の確定値に混ぜず、issues と元資料を確認し、既存の28工程・14項目の監査を続けてください。'
+ ].join('\n');
+}
+return {inspect,board,output,spec,expected,jst,draft,restore,handoffMemo,draftSchema,limit};
 })();
 </script><script>(()=>{
 const $=id=>document.getElementById(id),node=(t,s,c)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=s;if(c)e.className=c;return e};
-const races=new Map(),log=[];
+let races=new Map();const log=[];
 let id=null,b=null,busy=false,counter=0;
 const titles={reported_predeadline:'時刻条件を通過',content_review:'内容に要確認あり',cutoff_unverified:'締切前か未確認',at_or_after_scheduled_deadline:'締切後・参考のみ',image_time_operator_reference:'画像時刻は申告値',future_timestamp:'時刻異常・隔離',missing:'未受信',conflict:'矛盾あり',included_in_athlete:'選手資料に含まれる'};
 function active(group){return [...group.values()].map(s=>s.revisions[s.current]);}
 function updateExport(){
  const p=b&&Watch.output(b,$('partial').checked);
- $('download').disabled=$('copy').disabled=!p||busy;
+ $('download').disabled=$('copy').disabled=$('memo').disabled=!p||busy;
+ $('saveDraft').disabled=!races.size||busy;
  $('partialLabel').hidden=!b||b.block||!b.needs;
  $('gate').textContent=!b?'JSONを読み込むと引き継げます。':b.block?'矛盾があります。修正版に切り替えるまで出力しません。':!p?'不足あり。理由付きで渡す場合は上の欄を選んでください。':p.handoff_status+' · 要約室で最終監査';
  $('fallback').hidden=true;$('fallback').value='';$('exportMessage').textContent='';
@@ -326,7 +383,13 @@ function redraw(){
 }
 function record(file,raw,received){
  let doc,a;
- try{doc=JSON.parse(raw.replace(/^\uFEFF/,''));a=Watch.inspect(doc)}catch{throw Error('JSONの形式または内容を読み取れません。')}
+ try{doc=JSON.parse(raw.replace(/^\uFEFF/,''))}catch{throw Error('JSONの形式または内容を読み取れません。')}
+ if(doc?.schema===Watch.draftSchema){
+  const restored=Watch.restore(doc,races);
+  races=restored.races;id=id??restored.selected;
+  return '途中保存を再検査：追加 '+restored.added+'版／重複 '+restored.duplicates+'版。開いていた資料の使用版は変更していません。';
+ }
+ a=Watch.inspect(doc);
  const blocked=a.issues?.filter(x=>x.level==='block')??[];
  if(!a.id||blocked.length)throw Error((a.id?a.id+'：':'')+blocked.map(x=>x.message).join(' / '));
  if(!races.has(a.id))races.set(a.id,{records:new Map()});
@@ -344,7 +407,7 @@ async function intake(inputs){
  try{
  for(const f of inputs){
   const name=String(f.name).slice(0,180),rx=Watch.jst(Date.now());
-  try{if(f.size>8*1024*1024)throw Error('1ファイル8 MiBまでです。');const msg=record(name,await f.text(),rx);log.unshift({text:name+'｜'+msg});accepted++}
+  try{if(f.size>Watch.limit)throw Error('1ファイル8 MiBまでです。');const msg=record(name,await f.text(),rx);log.unshift({text:name+'｜'+msg});accepted++}
   catch(e){log.unshift({text:name+'｜読み込み対象外：'+e.message,bad:true});errors++}
  }
  }finally{
@@ -358,17 +421,36 @@ $('files').addEventListener('change',ev=>intake([...ev.currentTarget.files]));
 $('addPaste').onclick=()=>{const raw=$('paste').value;if(!raw.trim())return;intake([{name:'貼り付け '+(++counter),size:new Blob([raw]).size,text:async()=>raw}]);};
 $('raceSelect').onchange=()=>{id=$('raceSelect').value;$('partial').checked=false;redraw()};
 $('partial').onchange=updateExport;
+function saveLocal(value,name){
+ const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'});
+ if(name.startsWith('boat_data_watch_draft_')&&blob.size>Watch.limit)return false;
+ const u=URL.createObjectURL(blob),a=node('a');a.href=u;a.download=name;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+ return true;
+}
+$('saveDraft').onclick=()=>{
+ if(!races.size||busy)return;
+ const ok=saveLocal(Watch.draft(races,id),'boat_data_watch_draft_'+id+'.json');
+ $('draftMessage').textContent=ok?'途中保存ファイルの保存を開始しました。再開時はこのファイルを読み込んでください。':'途中保存が8 MiBを超えます。各レースの引継ぎJSONは個別に保存できます。';
+};
 $('download').onclick=()=>{
  const p=updateExport();if(!p)return;
- const blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json;charset=utf-8'}),u=URL.createObjectURL(blob),a=node('a');
- a.href=u;a.download='boat_data_watch_'+p.race_id+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
- $('exportMessage').textContent='統合JSONの保存を開始しました。';
+ const ok=saveLocal(p,'boat_data_watch_'+p.race_id+'.json');
+ $('exportMessage').textContent=ok?'統合JSONの保存を開始しました。':'統合JSONが大きすぎて保存できません。';
 };
-$('copy').onclick=async()=>{
- const p=updateExport();if(!p)return;const value=JSON.stringify(p,null,2),snapshot=b;
- try{await navigator.clipboard.writeText(value);if(b===snapshot)$('exportMessage').textContent='統合JSONをコピーしました。';}
- catch{if(b!==snapshot)return;const f=$('fallback');f.hidden=false;f.value=value;f.focus();f.select();$('exportMessage').textContent='自動コピーできませんでした。選択したテキストをコピーするか、ファイルを保存してください。';}
-};
+async function copyText(asMemo){
+ const p=updateExport();if(!p)return;const value=asMemo?Watch.handoffMemo(p):JSON.stringify(p,null,2),snapshot=b;
+ $('fallback').setAttribute('aria-label',asMemo?'要約室向けの引継ぎメモ':'コピー用の統合JSON');
+ try{
+  await navigator.clipboard.writeText(value);
+  if(b===snapshot)$('exportMessage').textContent=asMemo?'引継ぎメモをコピーしました。要約室には統合JSONも添付してください。':'統合JSONをコピーしました。';
+ }catch{
+  if(b!==snapshot)return;const f=$('fallback');f.hidden=false;f.value=value;f.focus();f.select();
+  $('exportMessage').textContent=asMemo?'選択したメモをコピーし、統合JSONと一緒に要約室へ渡してください。':'自動コピーできませんでした。選択したテキストをコピーするか、ファイルを保存してください。';
+ }
+}
+$('copy').onclick=()=>copyText(false);
+$('memo').onclick=()=>copyText(true);
 redraw();
 })();
 </script></body></html>
