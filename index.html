@@ -5,8 +5,9 @@
 <style>
 :root{font-family:system-ui,sans-serif;color:#102338;background:#edf3f6;line-height:1.6;--accent:#00615b;--muted:#43566c;--red:#9c2421;--line:#d3e0e7}
 *{box-sizing:border-box}body{margin:0}main{max-width:930px;margin:auto;padding:16px}header{background:#102f44;color:#fff;padding:28px 24px;border-radius:18px;margin-bottom:16px}header p{margin:6px 0 0;color:#d4eaf0}header small{color:#aee4dc}h1{font-size:clamp(24px,5vw,38px);margin:0;line-height:1.2}h2{margin:0 0 8px;font-size:1.22rem}h3{font-size:1.03rem;margin:0}p{margin:6px 0 12px}section{background:#fff;padding:16px;border:1px solid var(--line);border-radius:14px;margin:12px 0}button,.pick{font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center}button[disabled]{opacity:.5;cursor:not-allowed}button.ghost{background:#fff;color:var(--accent)}:focus-visible{outline:3px solid #a45718;outline-offset:3px}input,select,textarea{font:inherit;max-width:100%}select{display:block;width:100%;min-height:44px;padding:6px;border:1px solid #7e95a6;border-radius:9px;background:#fff;color:#102338}textarea{width:100%;min-height:130px}summary{cursor:pointer;min-height:40px;display:list-item;color:#294f69;font-weight:620}.faint,small{color:var(--muted)}.bad{color:var(--red);font-weight:620}.good{color:var(--accent);font-weight:680}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}.card{padding:12px;background:#f3f7fa;border-radius:10px;overflow-wrap:anywhere;min-width:0}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr:focus-visible+.pick{outline:3px solid #a45718;outline-offset:3px}ul,ol{padding-inline-start:24px}li{margin-bottom:5px;overflow-wrap:anywhere}.notice{background:#fff4e7;padding:10px 12px;border-radius:8px}.step{color:#07645d}.mono{font-variant-numeric:tabular-nums;font-weight:650}footer{padding:8px 0 16px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:460px){main{padding:10px}section{padding:12px}header{padding:21px 15px}.grid{grid-template-columns:1fr}.bar>button{flex:1 1 auto}}
+#reviewPlan{margin:14px 0;padding:12px}#reviewPlan details{border-top:1px solid var(--line);margin-top:4px}#reviewPlan button{margin-top:8px}#reviewCopyStatus:empty{display:none}
 </style></head><body><main>
-<header><small>競艇データ監視室 · 試作 v0.1.3</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · 試作 v0.1.4</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <input type="file" accept=".json,application/json" id="files" multiple class="sr"><label class="pick" for="files">JSONファイルを選ぶ</label>
@@ -16,7 +17,13 @@
 </section>
 <section aria-labelledby="check"><h2 id="check"><span class="step">2.</span> レースと不足を確認</h2><p id="empty">まだ資料はありません。</p>
 <div id="workspace" hidden><label for="raceSelect">確認するレース</label><select id="raceSelect"></select><p id="raceStatus" aria-live="polite"></p><aside id="topCheck" class="notice" aria-labelledby="topCheckHeading"><h3 id="topCheckHeading">まずここを確認</h3><p id="topCheckTime"></p><ul id="topCheckItems"></ul></aside><div id="cards" class="grid"></div>
-<h3 style="margin-top:14px">不足・矛盾・確認待ち</h3><ul id="issues"></ul><details id="notes" hidden><summary>その他の確認メモ</summary><ul id="noteList"></ul></details>
+<section id="reviewPlan" aria-labelledby="reviewPlanTitle"><h3 id="reviewPlanTitle">再調査リスト</h3>
+<p id="reviewCount" role="status"></p><div id="reviewConflicts"></div><div id="reviewTasks"></div>
+<details id="reviewTiming" hidden><summary>締切・取得時刻の確認</summary><p class="faint">締切後の資料は参考のみ。取り直しても事前の証明にはなりません。</p><div id="reviewTimingGroups"></div></details>
+<button id="copyReviewPlan" class="ghost" disabled>再調査リストをコピー</button><p id="reviewCopyStatus" role="status"></p><textarea id="reviewCopyFallback" aria-label="コピー用の再調査リスト" readonly hidden></textarea>
+</section>
+<details id="issueDetails"><summary>不足・矛盾・確認待ちの詳細</summary><ul id="issues"></ul></details>
+<details id="notes" hidden><summary>その他の確認メモ</summary><ul id="noteList"></ul></details>
 </div></section>
 <section aria-labelledby="deliver"><h2 id="deliver"><span class="step">3.</span> 要約室に渡す</h2><p class="faint">元の調査JSONと出典を残します。締切後の資料や締切前と確認できない資料は、事前欄と分けます。</p>
 <label id="partialLabel" hidden><input type="checkbox" id="partial"> 未確認の理由を付けて引き継ぐ</label>
@@ -291,18 +298,48 @@ function board(records,id,now=Date.now()){
  const status=!relevant.length?'未受信':block?'矛盾あり・出力不可':waiting?'直前情報待ち':needs?'一部未確認':'引継ぎ可能';
  return {id,eligible,slots,excluded,crew,dl,issues,availability,embedded,pre,reference,after,uncertain,sources,block,needs,status};
 }
+function reviewQueue(b){
+ const buckets={conflicts:new Map(),tasks:new Map(),timing:new Map()};
+ const timePath=p=>['time','retrieved_at_jst','deadline_jst','verified_at / at','screenshot_time'].includes(p);
+ for(const issue of b.issues){
+  if(issue.level==='notice')continue;
+  const k=issue.level==='block'?'conflicts':timePath(issue.path)?'timing':'tasks';
+  const type=issue.type??'common', bucket=buckets[k];
+  if(!bucket.has(type))bucket.set(type,new Map());
+  const lines=bucket.get(type), signature=JSON.stringify([issue.path,issue.message,issue.state]);
+  if(!lines.has(signature))lines.set(signature,{message:issue.message,path:issue.path,state:issue.state,frames:new Set()});
+  if(Number.isInteger(issue.frame)&&issue.frame>=1&&issue.frame<=6)lines.get(signature).frames.add(issue.frame);
+ }
+ const order=['common',...Object.keys(spec)];
+ const format=bucket=>order.filter(t=>bucket.has(t)).map(type=>({type,label:spec[type]??'レース共通',
+  items:[...bucket.get(type).values()].map(({frames,...x})=>({...x,frames:[...frames].sort((a,b)=>a-b)}))}));
+ return {conflicts:format(buckets.conflicts),tasks:format(buckets.tasks),timing:format(buckets.timing)};
+}
+function reviewItemLine(item){return (item.frames.length?item.frames.join('・')+'号艇：':'')+item.message;}
+function reviewMemo(b,q=reviewQueue(b)){
+ if(!b.id||!['conflicts','tasks','timing'].some(k=>q[k].length))return '';
+ const lines=['【監視室の再調査リスト】','レースID：'+b.id+(b.dl===null?' ／ 締切予定 未確認':' ／ 締切予定 '+jst(b.dl).slice(11,16)+' JST')];
+ if(b.block)lines.push('矛盾があるため統合JSONは出力不可。先に対象資料を確認してください。');
+ if(Object.keys(b.after).length)lines.push('締切後の資料は参考のみ。取り直しても、締切前に公開・取得された証拠の代わりにはなりません。');
+ for(const [key,title] of [['conflicts','先に解消する矛盾'],['tasks','資料ごとの不足・確認項目'],['timing','別枠：時刻の確認']]){
+  if(!q[key].length)continue;
+  lines.push('',title);
+  for(const group of q[key]){lines.push('■ '+group.label);for(const item of group.items)lines.push('・'+reviewItemLine(item));}
+ }
+ return lines.join('\n');
+}
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.3',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.4',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
-  handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,issues:b.issues,
+  handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
   handoff_note:'research_by_source は各資料が申告する事前区分で、監視室が公開時刻を独立保証するものではない。他の3欄を事前予想用に混ぜず、要約室の28工程・14項目監査を継続してください。朝の選別評価や予想は含めません。'};
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.1.3',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.1.4',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -355,7 +392,7 @@ function handoffMemo(p){
   '事前未確認・締切以後・時刻異常の資料を事前の確定値に混ぜず、issues と元資料を確認し、既存の28工程・14項目の監査を続けてください。'
  ].join('\n');
 }
-return {inspect,board,output,spec,expected,jst,draft,restore,handoffMemo,draftSchema,limit};
+return {inspect,board,output,spec,expected,jst,draft,restore,handoffMemo,draftSchema,limit,reviewQueue,reviewMemo,reviewItemLine};
 })();
 </script><script>(()=>{
 const $=id=>document.getElementById(id),node=(t,s,c)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=s;if(c)e.className=c;return e};
@@ -408,6 +445,27 @@ function showTopCheck(board){
  if(board.availability.exhibition==='missing')lines.push('展示・直前情報：専用資料は未受信。');
  items.replaceChildren(...lines.map(s=>node('li',s)));
 }
+function showReviewPlan(board){
+ const q=Watch.reviewQueue(board), totals=k=>q[k].reduce((n,g)=>n+g.items.length,0);
+ const conflictN=totals('conflicts'),taskN=totals('tasks'),timeN=totals('timing');
+ $('reviewCount').textContent=conflictN?'出力を止めている矛盾 '+conflictN+'件。先に解消してください。':
+  taskN?'調査先 '+q.tasks.length+'か所・確認 '+taskN+'項目。複数艇で同じ指摘は1つにまとめました。':
+  timeN?'内容の指摘はありません。締切・取得時刻は別枠で確認してください。':'再調査が必要な項目はありません。';
+ $('reviewCount').className=conflictN?'bad':!taskN&&!timeN?'good':'';
+ $('reviewTiming').hidden=!timeN;
+ $('reviewTiming').querySelector('summary').textContent='締切・取得時刻の確認（'+timeN+'）';
+ const renderGroups=(el,groups,open,bad)=>el.replaceChildren(...groups.map(group=>{
+  const box=node('details'),title=node('summary',group.label+'（'+group.items.length+'）',bad?'bad':undefined);
+  const ul=node('ul');ul.replaceChildren(...group.items.map(x=>node('li',Watch.reviewItemLine(x),bad?'bad':undefined)));
+  box.open=open;box.append(title,ul);return box;
+ }));
+ renderGroups($('reviewConflicts'),q.conflicts,true,true);
+ renderGroups($('reviewTasks'),q.tasks,false,false);
+ renderGroups($('reviewTimingGroups'),q.timing,false,false);
+ $('copyReviewPlan').disabled=busy||!conflictN&&!taskN&&!timeN;
+ $('reviewCopyStatus').textContent='';
+ $('reviewCopyFallback').hidden=true;$('reviewCopyFallback').value='';
+}
 function redraw(){
  const my=races.get(id);
  $('workspace').hidden=!my;$('empty').hidden=!!my;
@@ -419,7 +477,7 @@ function redraw(){
  const venue='桐生 戸田 江戸川 平和島 多摩川 浜名湖 蒲郡 常滑 津 三国 びわこ 住之江 尼崎 鳴門 丸亀 児島 宮島 徳山 下関 若松 芦屋 福岡 唐津 大村'.split(' ')[Number(id.slice(9,11))-1],rn=+id.slice(-2);
  $('raceStatus').textContent=(busy?'監査中':b.status)+' ｜ '+venue+' '+rn+'R ｜ '+id+ (b.dl===null?'':' ｜ 締切予定 '+Watch.jst(b.dl).slice(11,16)+' JST');
  $('raceStatus').className=b.needs?'mono bad':'mono good';
- showTopCheck(b);
+ showTopCheck(b);showReviewPlan(b);
  $('cards').replaceChildren(...Object.entries(Watch.spec).map(([key,title])=>{
   const a=node('article',undefined,'card'), status=b.availability[key], slot=my.records.get(key), r=slot?.revisions[slot.current];
   const red=['conflict','missing','future_timestamp'].includes(status);
@@ -446,7 +504,7 @@ function redraw(){
  const attention=b.issues.filter(x=>x.level!=='notice'),notes=b.issues.filter(x=>x.level==='notice');
  const items=attention.length?attention.slice(0,8).map(x=>format(x,'bad')):[node('li','今回の機械点検で指摘はありません。','good')];
  if(attention.length>8){const li=node('li'),detail=node('details'),more=node('ul');more.replaceChildren(...attention.slice(8).map(x=>format(x,'bad')));detail.append(node('summary','残り '+(attention.length-8)+'件を表示'),more);li.append(detail);items.push(li)}
- $('issues').replaceChildren(...items);
+ $('issues').replaceChildren(...items);$('issueDetails').open=b.block;
  $('notes').hidden=!notes.length;$('noteList').replaceChildren(...notes.map(x=>format(x,'faint')));
  updateExport();
 }
@@ -518,6 +576,20 @@ async function copyText(asMemo){
   $('exportMessage').textContent=asMemo?'選択したメモをコピーし、統合JSONと一緒に要約室へ渡してください。':'自動コピーできませんでした。選択したテキストをコピーするか、ファイルを保存してください。';
  }
 }
+$('copyReviewPlan').onclick=async()=>{
+ const opened=b;
+ if(!opened||busy)return;
+ const memo=Watch.reviewMemo(opened);if(!memo)return;
+ const field=$('reviewCopyFallback');field.hidden=true;field.value='';
+ try{
+  await navigator.clipboard.writeText(memo);
+  if(b===opened)$('reviewCopyStatus').textContent='選択中のレースの再調査リストをコピーしました。';
+ }catch{
+  if(b!==opened)return;
+  field.value=memo;field.hidden=false;field.focus();field.select();
+  $('reviewCopyStatus').textContent='自動コピーできません。選択したリストを手動でコピーしてください。';
+ }
+};
 $('copy').onclick=()=>copyText(false);
 $('memo').onclick=()=>copyText(true);
 redraw();
