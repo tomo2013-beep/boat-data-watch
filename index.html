@@ -6,7 +6,7 @@
 :root{font-family:system-ui,sans-serif;color:#102338;background:#edf3f6;line-height:1.6;--accent:#00615b;--muted:#43566c;--red:#9c2421;--line:#d3e0e7}
 *{box-sizing:border-box}body{margin:0}main{max-width:930px;margin:auto;padding:16px}header{background:#102f44;color:#fff;padding:28px 24px;border-radius:18px;margin-bottom:16px}header p{margin:6px 0 0;color:#d4eaf0}header small{color:#aee4dc}h1{font-size:clamp(24px,5vw,38px);margin:0;line-height:1.2}h2{margin:0 0 8px;font-size:1.22rem}h3{font-size:1.03rem;margin:0}p{margin:6px 0 12px}section{background:#fff;padding:16px;border:1px solid var(--line);border-radius:14px;margin:12px 0}button,.pick{font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center}button[disabled]{opacity:.5;cursor:not-allowed}button.ghost{background:#fff;color:var(--accent)}:focus-visible{outline:3px solid #a45718;outline-offset:3px}input,select,textarea{font:inherit;max-width:100%}select{display:block;width:100%;min-height:44px;padding:6px;border:1px solid #7e95a6;border-radius:9px;background:#fff;color:#102338}textarea{width:100%;min-height:130px}summary{cursor:pointer;min-height:40px;display:list-item;color:#294f69;font-weight:620}.faint,small{color:var(--muted)}.bad{color:var(--red);font-weight:620}.good{color:var(--accent);font-weight:680}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}.card{padding:12px;background:#f3f7fa;border-radius:10px;overflow-wrap:anywhere;min-width:0}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr:focus-visible+.pick{outline:3px solid #a45718;outline-offset:3px}ul,ol{padding-inline-start:24px}li{margin-bottom:5px;overflow-wrap:anywhere}.notice{background:#fff4e7;padding:10px 12px;border-radius:8px}.step{color:#07645d}.mono{font-variant-numeric:tabular-nums;font-weight:650}footer{padding:8px 0 16px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:460px){main{padding:10px}section{padding:12px}header{padding:21px 15px}.grid{grid-template-columns:1fr}.bar>button{flex:1 1 auto}}
 </style></head><body><main>
-<header><small>競艇データ監視室 · 試作 v0.1.1</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · 試作 v0.1.2</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <input type="file" accept=".json,application/json" id="files" multiple class="sr"><label class="pick" for="files">JSONファイルを選ぶ</label>
@@ -51,6 +51,14 @@ const dateOf=id=>id.slice(0,8).replace(/^(\d{4})(\d\d)(\d\d)$/,'$1-$2-$3');
 const reg=x=>/^[1-9]\d{3}$/.test(String(x))?String(x):null;
 const normalizeName=x=>String(x??'').normalize('NFKC').replace(/\s/gu,'');
 const finite=(x,min,max)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
+const oddsVersions=new Set(['1.3.1','2.2.1','2.2.4']);
+const venues='桐生 戸田 江戸川 平和島 多摩川 浜名湖 蒲郡 常滑 津 三国 びわこ 住之江 尼崎 鳴門 丸亀 児島 宮島 徳山 下関 若松 芦屋 福岡 唐津 大村'.split(' ');
+const known=x=>has(x)&&x!=='不明';
+const rno=x=>/^\d{1,2}R?$/.test(String(x))?Number(String(x).replace(/R$/,'')):NaN;
+function shotClock(value){
+ if(typeof value!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value))return null;
+ return value.length===5?value+':00':value;
+}
 const stateOf=x=>!has(x)?'blank':typeof x==='string'&&/取得不能|unavailable|not_available/.test(x)?'unavailable':'unconfirmed';
 const issue=(type,path,message,level='review',state='unconfirmed',frame=null)=>({type,path,message,level,state,frame,research_with:spec[type]||'出力元のアプリ'});
 const expected=new Map();
@@ -69,10 +77,12 @@ function roster(type,d){
 function inspect(d){
  const issues=[], out=(...a)=>issues.push(issue(type,...a)); let type=null;
  if(!obj(d))return {issues:[issue(null,'$','JSONオブジェクトが必要です。','block','malformed')]};
- type=schemas.get(d.schema)||(!d.schema&&Array.isArray(d.odds)&&(d.version==='1.3.1'||d.version==='2.2.1')?'odds':null);
+ type=schemas.get(d.schema)||(!d.schema&&Array.isArray(d.odds)&&oddsVersions.has(d.version)?'odds':null);
  if(!type)return {issues:[issue(null,'schema','調査JSONの種類を確認できません。バックアップ・旧予想アプリの出力は対象外です。','block','unsupported')]};
  const ri=d.race_identity, oldWeather=type==='weather'&&d.schema==='boat-weather-handoff-v1', oldOdds=type==='odds'&&d.version==='2.2.1';
- const url=ri?.official_race_url??(type==='odds'?(d.url??d.meta?.url):oldWeather?d.race?.official_url:null);
+ const meta=obj(d.meta)?d.meta:null;
+ const oddsMeta=type==='odds'?[d,...(meta?[meta]:[])]:[];
+ const url=ri?.official_race_url??(type==='odds'?oddsMeta.find(m=>known(m.url))?.url:oldWeather?d.race?.official_url:null);
  const legacyOld=oldWeather||oldOdds;
  const id=strictID(d.race_id)??(!has(d.race_id)&&legacyOld?officialId(url):null);
  if(!id)out('race_id','開催日・会場・Rを確定できるレースIDがありません。','block','identity_unknown');
@@ -83,11 +93,19 @@ function inspect(d){
  if((ri||oldWeather)&&localId!==id)out('race_identity','開催日・会場コード・RとレースIDが一致しません。','block','mismatch');
  if(has(ri?.race_id)&&ri.race_id!==id)out('race_identity.race_id','レースIDが二重記載で不一致です。','block','mismatch');
  if(type==='odds'){
-  const m=oldOdds?d.meta||{}:d, day=m.date==='不明'?null:m.date, race=m.race==='不明'?null:m.race, j=id?.slice(9,11);
-  if((has(day)&&day!==dateOf(id||''))||(has(race)&&(!/^\d{1,2}R?$/.test(String(race))||Number(String(race).replace(/R$/,''))!==Number(id?.slice(-2)))))
-   out('date / race','開催日・RがレースIDと一致しません。','block','mismatch');
-  const venues='桐生 戸田 江戸川 平和島 多摩川 浜名湖 蒲郡 常滑 津 三国 びわこ 住之江 尼崎 鳴門 丸亀 児島 宮島 徳山 下関 若松 芦屋 福岡 唐津 大村'.split(' ');
-  if(has(m.venue)&&m.venue!=='不明'&&m.venue!==venues[+j-1])out('venue','開催場がレースIDと一致しません。','block','mismatch');
+  if(has(d.meta)&&!meta)out('meta','オッズの日時・会場欄の形式が不正です。','block','malformed');
+  if(d.version==='2.2.4'&&!known(url))out('url','ホーム画面版の公式URLがありません。オッズ側で対象Rを読み込んでください。','block','identity_unknown');
+  for(const [i,m] of oddsMeta.entries()){
+   const prefix=i?'meta.':'';
+   if(known(m.url)&&officialId(m.url)!==id)out(prefix+'url','オッズの公式URLとレースIDが一致しません。','block','mismatch');
+   if(known(m.date)&&m.date!==dateOf(id||''))out(prefix+'date','オッズの開催日がレースIDと一致しません。','block','mismatch');
+   if(known(m.venue)&&m.venue!==venues[Number(id?.slice(9,11))-1])out(prefix+'venue','オッズの開催場がレースIDと一致しません。','block','mismatch');
+   if(known(m.race)&&rno(m.race)!==Number(id?.slice(-2)))out(prefix+'race','オッズのRがレースIDと一致しません。','block','mismatch');
+   if(i&&known(m.race_id)&&strictID(m.race_id)!==id)out(prefix+'race_id','オッズの内部レースIDが一致しません。','block','mismatch');
+  }
+  const clocks=oddsMeta.map(m=>m.screenshot_time).filter(known).map(shotClock);
+  if(clocks.includes(null))out('screenshot_time','スクショ時刻の形式が不明です。','review','malformed');
+  if(new Set(clocks.filter(Boolean)).size>1)out('screenshot_time','オッズ資料内のスクショ時刻が一致しません。','block','mismatch');
   out('source_binding','画像とレースの紐付けは出力元の指定。画像の会場・Rは独立照合していません。','notice');
  }
  if(type==='athlete')for(const [p,val] of [['current_session.data',d.current_session?.data],['period_course_performance',d.period_course_performance],['individual_course_performance',d.individual_course_performance]]){
@@ -182,7 +200,7 @@ function inspect(d){
    const value=r.odds, isHold=['hold','held','pending_hold','保留'].includes(r.review_state)||r.classification==='保留';
    if(isHold)hold++;
    if(!has(value)){missing++;continue}
-   if(!finite(value,1,Number.MAX_SAFE_INTEGER)){invalid++;continue}
+   if(!finite(value,1,Number.MAX_SAFE_INTEGER)||r.image_format_mismatch===true){invalid++;continue}
    if(r.image_verified===true&&r.usable_as_confirmed_odds!==false&&!isHold){checked++;counts[r.bet_type].confirmed++}else if(!isHold)pending++;
   }
   const missingKeys=[...expected.keys()].filter(k=>!seen.has(k));
@@ -193,20 +211,22 @@ function inspect(d){
  const receivedCandidates=(type==='athlete'?[d.current_session?.data?.source?.retrieved_at??d.source?.retrieved_at,d.past_three?.retrieved_at_jst,d.period_course_performance?.read_at_jst]
   :type==='motor'?list(d.sources).map(s=>s?.retrieved_at_jst??s?.ingested_at_jst)
   :type==='weather'?[d.diagnostics?.venue_weather?.display_time_audit?.retrieved_at_jst]
-  :type==='odds'?(oldOdds?[d.meta?.screenshot_time]:[d.screenshot_time])
+  :type==='odds'?[oddsMeta.map(m=>m.screenshot_time).filter(known).find(x=>shotClock(x))]
   :[d.retrieved_at_jst]);
  if(type==='odds'&&id){const t=receivedCandidates[0];if(typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(t))receivedCandidates[0]=dateOf(id)+'T'+t+'+09:00';}
  const observed=receivedCandidates.filter(has).map(s=>stamp(s));
- const exported=[d.created_at_jst,d.exported_at,d.at].filter(has).map(s=>stamp(s));
+ const auditTimes=type==='odds'?[...list(d.odds).map(r=>r?.verified_at),...list(d.events).map(e=>e?.time)]:[];
+ const exported=[d.created_at_jst,d.exported_at,d.at].filter(has).map(s=>stamp(s)), verified=auditTimes.filter(has).map(s=>stamp(s));
+ if(type==='odds'&&[...exported,...verified].includes(null))out('verified_at / at','一部の目視照合・再集計時刻の形式が不明です。','review','malformed');
  if(type==='past_three'&&(!Array.isArray(d.racers)||!d.racers.length))out('racers','過去3節の選手一覧が空です。','review','missing');
  if(!observed.length||observed.includes(null))out('retrieved_at_jst','取得時刻を確定できません。出力日時だけでは事前情報にしません。');
  const priorRegs=type==='past_three'?list(d.racers).map(r=>reg(r?.registration_number)):null;
- return {type,id,url:officialId(url)===id?url:null,dl,crew,priorRegs,issues,odds,observed,exported};
+ return {type,id,url:officialId(url)===id?url:null,dl,crew,priorRegs,issues,odds,observed,exported,verified};
 }
 function timing(doc,a,deadline,now){
- if([...a.observed,...a.exported].some(t=>t!==null&&t>now))return 'future_timestamp';
+ if([...a.observed,...a.exported,...a.verified].some(t=>t!==null&&t>now))return 'future_timestamp';
  if(deadline===null)return 'cutoff_unverified';
- if(dLate(doc)||[...a.observed,...a.exported].some(t=>t!==null&&t>=deadline))return 'at_or_after_scheduled_deadline';
+ if(dLate(doc)||[...a.observed,...a.exported,...a.verified].some(t=>t!==null&&t>=deadline))return 'at_or_after_scheduled_deadline';
  if(a.type==='odds')return a.observed.length===1&&a.observed[0]!==null?'image_time_operator_reference':'cutoff_unverified';
  return a.observed.length&&a.observed.every(t=>t!==null&&t<deadline)&&doc.pre_race_use_verified===true&&doc.publication_before_deadline_verified===true?'reported_predeadline':'cutoff_unverified';
 }
@@ -241,7 +261,7 @@ function board(records,id,now=Date.now()){
    let t=timing(r.doc,r.audit,dl,now);
    if(t==='reported_predeadline'&&r.audit.issues.some(x=>x.level==='review'))t='content_review';
    availability[type]=t;
-   sources[type]={original_file:r.file,source_url:r.audit.url,source_app:r.doc.source_app??spec[type],time_class:t,received_at_jst:r.received_at_jst,source_status:r.doc.handling??r.doc.export_status??null,observed_or_retrieved_at_jst:r.audit.observed.filter(t=>t!==null).map(jst),exported_at_jst:r.audit.exported.filter(t=>t!==null).map(jst)};
+   sources[type]={original_file:r.file,source_url:r.audit.url,source_app:r.doc.source_app??spec[type],time_class:t,received_at_jst:r.received_at_jst,source_status:r.doc.handling??r.doc.export_status??null,observed_or_retrieved_at_jst:r.audit.observed.filter(t=>t!==null).map(jst),exported_at_jst:r.audit.exported.filter(t=>t!==null).map(jst),odds_review_times_jst:[...new Set(r.audit.verified.filter(t=>t!==null))].sort((a,b)=>a-b).map(jst)};
    if(t==='reported_predeadline')pre[type]=r.doc;
    else if(t==='at_or_after_scheduled_deadline')after[type]=r.doc;
    else if(t==='future_timestamp'){uncertain[type]=r.doc;issues.push(issue(type,'time','検査時刻より未来の時刻が含まれています。','review','mismatch'));}
@@ -264,7 +284,7 @@ function board(records,id,now=Date.now()){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.1',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.2',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,issues:b.issues,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
@@ -272,7 +292,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.1.1',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.1.2',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
