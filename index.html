@@ -12,8 +12,20 @@
 *{box-sizing:border-box}body{margin:0}main{max-width:930px;margin:auto;padding:16px}header{background:#102f44;color:#fff;padding:28px 24px;border-radius:18px;margin-bottom:16px}header p{margin:6px 0 0;color:#d4eaf0}header small{color:#aee4dc}h1{font-size:clamp(24px,5vw,38px);margin:0;line-height:1.2}h2{margin:0 0 8px;font-size:1.22rem}h3{font-size:1.03rem;margin:0}p{margin:6px 0 12px}section{background:#fff;padding:16px;border:1px solid var(--line);border-radius:14px;margin:12px 0}button,.pick{font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center}button[disabled]{opacity:.5;cursor:not-allowed}button.ghost{background:#fff;color:var(--accent)}:focus-visible{outline:3px solid #a45718;outline-offset:3px}input,select,textarea{font:inherit;max-width:100%}select{display:block;width:100%;min-height:44px;padding:6px;border:1px solid #7e95a6;border-radius:9px;background:#fff;color:#102338}textarea{width:100%;min-height:130px}summary{cursor:pointer;min-height:40px;display:list-item;color:#294f69;font-weight:620}.faint,small{color:var(--muted)}.bad{color:var(--red);font-weight:620}.good{color:var(--accent);font-weight:680}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}.card{padding:12px;background:#f3f7fa;border-radius:10px;overflow-wrap:anywhere;min-width:0}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr:focus-visible+.pick{outline:3px solid #a45718;outline-offset:3px}ul,ol{padding-inline-start:24px}li{margin-bottom:5px;overflow-wrap:anywhere}.notice{background:#fff4e7;padding:10px 12px;border-radius:8px}.step{color:#07645d}.mono{font-variant-numeric:tabular-nums;font-weight:650}footer{padding:8px 0 16px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:460px){main{padding:10px}section{padding:12px}header{padding:21px 15px}.grid{grid-template-columns:1fr}.bar>button{flex:1 1 auto}}
 #reviewPlan{margin:14px 0;padding:12px}#reviewPlan details{border-top:1px solid var(--line);margin-top:4px}#reviewPlan button{margin-top:8px}#reviewCopyStatus:empty{display:none}
 #targetInput{display:block;width:100%;min-height:44px;margin:4px 0 8px;padding:6px;border:1px solid #7e95a6;border-radius:9px}
+
+#topCheck{border:1px solid #ccdae2;border-radius:12px;padding:14px;margin:10px 0 14px;background:#f9fbfc}
+.quickLegend177{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;font-size:.82rem;font-weight:700}
+.quickLegend177 span,.quickTag177{border-radius:999px;padding:2px 8px;border:1px solid var(--tone);background:var(--fill);color:var(--tone)}
+.quick177-good{--tone:#175c38;--fill:#e8f6ed}.quick177-review{--tone:#744704;--fill:#fff4d9}.quick177-missing{--tone:#942622;--fill:#fcecea}
+.quickGrid177{margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px;list-style:none}
+.quick177{min-width:0;margin:0;padding:9px 10px;border:1px solid var(--tone);border-inline-start:4px solid var(--tone);border-radius:9px;background:var(--fill)}
+.quickTitle177{display:flex;align-items:center;gap:5px;justify-content:space-between;flex-wrap:wrap;font-size:.9rem}
+.quickTag177{font-size:.75rem;font-weight:750;white-space:nowrap}
+.quick177 p{color:var(--tone);margin:4px 0 0;overflow-wrap:anywhere}
+.quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
+
 </style></head><body><main>
-<header><small>競艇データ監視室 · 試作 v0.1.5</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.1.7</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -28,7 +40,7 @@
 <details><summary>JSONを貼り付けて読み込む</summary><label for="paste">調査JSON（1件ずつ）</label><textarea id="paste" spellcheck="false"></textarea><button id="addPaste" class="ghost">貼り付けたJSONを読む</button></details>
 </section>
 <section aria-labelledby="check"><h2 id="check"><span class="step">2.</span> レースと不足を確認</h2><p id="empty">まだ資料はありません。</p>
-<div id="workspace" hidden><label for="raceSelect">確認するレース</label><select id="raceSelect"></select><p id="raceStatus" aria-live="polite"></p><aside id="topCheck" class="notice" aria-labelledby="topCheckHeading"><h3 id="topCheckHeading">まずここを確認</h3><p id="topCheckTime"></p><ul id="topCheckItems"></ul></aside><div id="cards" class="grid"></div>
+<div id="workspace" hidden><label for="raceSelect">確認するレース</label><select id="raceSelect"></select><p id="raceStatus" aria-live="polite"></p><aside id="topCheck" aria-labelledby="topCheckHeading"><h3 id="topCheckHeading">そろった資料・足りない資料</h3><div class="quickLegend177" aria-label="色の意味"><span class="quick177-good">緑：資料・件数がそろった</span><span class="quick177-review">黄：参考・要確認</span><span class="quick177-missing">赤：不足・未受信</span></div><p id="topCheckTime" class="faint"></p><ul id="topCheckItems" class="quickGrid177"></ul><p class="faint">緑は資料・件数の確認で、内容や締切前の確認が完了した意味ではありません。</p></aside><div id="cards" class="grid"></div>
 <section id="reviewPlan" aria-labelledby="reviewPlanTitle"><h3 id="reviewPlanTitle">再調査リスト</h3>
 <p id="reviewCount" role="status"></p><div id="reviewConflicts"></div><div id="reviewTasks"></div>
 <details id="reviewTiming" hidden><summary>締切・取得時刻の確認</summary><p class="faint">締切後の資料は参考のみ。取り直しても事前の証明にはなりません。</p><div id="reviewTimingGroups"></div></details>
@@ -343,7 +355,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.5',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.7',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
@@ -351,7 +363,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.1.5',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.1.7',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -422,40 +434,58 @@ function updateExport(){
  return p;
 }
 function showTopCheck(board){
- const time=$('topCheckTime'),items=$('topCheckItems'),lines=[];
+ const time=$('topCheckTime'),items=$('topCheckItems');
  const late=Object.keys(board.after).length,pre=Object.keys(board.pre).length,held=Object.keys(board.uncertain).length;
- time.textContent='読み込んだ資料 '+board.slots.size+'件。事前欄 '+pre+'件／締切後 '+late+'件。'+
-  (late?' 締切後の資料は事前欄に入れません。':'')+(held?' 時刻異常 '+held+'件は隔離。':'');
- const doc=t=>board.excluded.has(t)?null:board.slots.get(t)?.doc;
- const athlete=doc('athlete'),motor=doc('motor'),past=doc('past_three'),weather=doc('weather');
- if(athlete){
-  const current=athlete.current_session?.data??athlete;
-  const n=Array.isArray(current.racers)?current.racers.reduce((t,x)=>t+(Array.isArray(x?.earlier_runs)?x.earlier_runs.length:0),0):0;
-  const course=athlete.period_course_performance??athlete.individual_course_performance;
-  lines.push('選手：今節 '+n+'走／コース別 '+(course?.racers?.length??0)+'/6人。取込と目視照合は別です。');
- }
- const pastRows=(past??athlete?.past_three)?.racers;
- if(Array.isArray(pastRows)){
-  const indexed=pastRows.filter(x=>Array.isArray(x.meetings)&&x.meetings.length>=3).length;
-  const when=board.embedded.past_three?.time_class;
-  lines.push('選手の過去3節：3節ある選手 '+indexed+'/6人。'+(when==='at_or_after_scheduled_deadline'?' 選手資料の出力は締切後。参考のみ。':' 各走のST・進入は詳細で確認。'));
- }
- if(motor&&Array.isArray(motor.racers)){
-  const ready=motor.racers.filter(r=>Array.isArray(r.recent_motor_meetings)&&r.recent_motor_meetings.length>=3);
-  lines.push('モーター：過去3節がそろった艇 '+ready.length+'/6艇。'+(!ready.length?' 出走表の機番・率と使用履歴は別です。':''));
- }
- if(weather){
-  const peak=weather.reference_data?.earlier_race_weather_candidate;
-  if(Number.isInteger(peak?.reference_race_number)&&peak.reference_race_number>=1&&peak.reference_race_number<=12&&peak.usable_as_target_observation===false)
-   lines.push('気象：'+peak.reference_race_number+'R時点の場内参考。対象Rの実測ではありません。');
- }
- const odds=doc('odds')?board.slots.get('odds')?.audit.odds:null;
- if(odds){
-  const keys=odds.unread_combinations?.slice(0,3)??[];
-  lines.push('オッズ：画像照合 '+odds.checked+'/185件。'+(keys.length?' 値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':'')+'。':''));
- }
- if(board.availability.exhibition==='missing')lines.push('展示・直前情報：専用資料は未受信。');
- items.replaceChildren(...lines.map(s=>node('li',s)));
+ time.textContent='事前欄 '+pre+'件 ／ 締切後・参考 '+late+'件'+(held?' ／ 時刻異常で隔離 '+held+'件':'')+'。'+
+  (late?' 締切後の資料は、緑で表示されても事前欄には入りません。':'');
+ const doc=key=>board.excluded.has(key)?null:board.slots.get(key)?.doc;
+ const rows=x=>Array.isArray(x)?x:[];
+ const count=(x,qualifies)=>new Set(rows(x).filter(qualifies).map(r=>String(r.registration_number??r.frame??r.boat_number??'')).filter(Boolean)).size;
+ const state=(n,total)=>n===total?'good':n>0?'review':'missing';
+ const line=(key,label,quality,caption,why)=>{
+  if(board.availability[key]==='conflict'||board.availability[key]==='future_timestamp'){
+   quality='missing';
+   caption=board.availability[key]==='conflict'?'矛盾あり・不採用':'時刻異常・隔離';
+   why='詳細の再調査リストを確認';
+  }
+  const li=node('li',undefined,'quick177 quick177-'+quality);
+  li.dataset.source=key;li.dataset.state=quality;
+  const status=node('span',({good:'そろった',review:'要確認',missing:'不足'})[quality],'quickTag177');
+  const title=node('div',undefined,'quickTitle177');title.append(node('strong',label),status);
+  li.append(title,node('p',caption,'mono'));
+  if(why)li.append(node('small',why));
+  return li;
+ };
+ const cuts=(key,why='')=>{
+  const k=board.embedded[key]?.time_class??board.availability[key];
+  return [why,k==='at_or_after_scheduled_deadline'?'締切後・参考のみ':k==='cutoff_unverified'||k==='image_time_operator_reference'?'締切前か未確認':''].filter(Boolean).join(' ／ ');
+ };
+ const athlete=doc('athlete'),motor=doc('motor'),past=doc('past_three'),weather=doc('weather'),odds=doc('odds')?board.slots.get('odds')?.audit.odds:null,display=doc('exhibition');
+ const current=athlete?.current_session?.data??athlete;
+ const crew=count(current?.racers,x=>/^\d{4}$/.test(String(x?.registration_number??'')));
+ const runs=rows(current?.racers).reduce((t,x)=>t+rows(x?.earlier_runs).length,0);
+ const course=athlete?.period_course_performance??athlete?.individual_course_performance;
+ const courses=count(course?.racers,x=>rows(x?.courses).length>0);
+ const pastN=count((past??athlete?.past_three)?.racers,x=>rows(x?.meetings).length>=3);
+ const official=count(motor?.racers,x=>rows(x?.recent_motor_meetings).length>=3);
+ const candidates=count(motor?.racers,x=>rows(x?.prior_motor_history_candidates?.meetings).length>=3);
+ const peak=weather?.reference_data?.earlier_race_weather_candidate;
+ const previous=Number.isInteger(peak?.reference_race_number)&&peak.reference_race_number>=1&&peak.reference_race_number<=12&&peak.usable_as_target_observation===false;
+ const confirmedWeather=rows(weather?.items).some(x=>x?.id==='venue_weather'&&x?.status==='confirmed');
+ const displayed=count(display?.racers,r=>typeof r?.exhibition_time_seconds==='number'&&r.exhibition_time_seconds>=1&&r.exhibition_time_seconds<=99&&
+   (typeof r.exhibition_st==='number'&&r.exhibition_st>=0&&r.exhibition_st<=1||typeof r.exhibition_st==='string'&&/^(?:[FL])?(?:0?\.\d{1,3}|1\.0{1,3})$/.test(r.exhibition_st))&&
+   Number.isInteger(r.exhibition_course)&&r.exhibition_course>=1&&r.exhibition_course<=6);
+ const keys=odds?.unread_combinations?.slice(0,3)??[];
+ const groups=[
+  line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走':'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
+  line('athlete','個人コース別',state(courses,6),athlete?courses+'/6人':'未受信',cuts('athlete',courses?'母数・集計期間は詳細へ':'')),
+  line('past_three','選手の過去3節',state(pastN,6),past||athlete?.past_three?'3節あり '+pastN+'/6人':'未受信',cuts('past_three',pastN?'各走のST・進入は別に確認':'')),
+  line('motor','モーター使用履歴',official===6?'good':official||candidates?'review':'missing',motor?'公式履歴 '+official+'/6艇'+(candidates?' ／ 参考候補 '+candidates+'/6艇':''):'未受信',cuts('motor',candidates?'参考候補は公式履歴の確定欄と別':'')),
+  line('weather','場内気象・水面',confirmedWeather?'good':weather?'review':'missing',weather?(previous?peak.reference_race_number+'R時点の参考 ／ 対象Rの実測なし':confirmedWeather?'場内気象あり':'受信済み ／ 対象Rの実測は要確認'):'未受信',cuts('weather',weather?'水面・潮汐などは詳細へ':'')),
+  line('odds','オッズ',state(odds?.checked??0,185),odds?'画像照合 '+odds.checked+'/185件':'未受信',cuts('odds',keys.length?'値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':''):'')),
+  line('exhibition','展示・直前情報',displayed===6?'good':display?'review':'missing',display?'展示タイム・ST・進入 '+displayed+'/6艇':'専用資料は未受信',cuts('exhibition',''))
+ ];
+ items.replaceChildren(...groups);
 }
 function showReviewPlan(board){
  const q=Watch.reviewQueue(board), totals=k=>q[k].reduce((n,g)=>n+g.items.length,0);
