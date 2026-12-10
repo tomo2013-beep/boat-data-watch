@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.1.8</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.1.9</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -107,6 +107,31 @@ function roster(type,d){
 }
 // Count coverage, not verification. Only distinct dated meetings from the
 // two source fields participate; never rewrite the input or promote a candidate.
+// Venue/edition activation deliberately narrow: compare the two officially
+// documented prior series against both the used and explicitly unused groups.
+function wakaNotApplicable019(id,row,c,validCount,confirmedCount){
+ if(!/^20261210-20-(0[1-9]|1[0-2])$/.test(id??'')||confirmedCount||!validCount||
+   c?.candidate_only!==true||c.race_id!==id||c.frame!==Number(row.frame)||c.motor_number!==row.motor?.number||
+   c.boat_number!==row.boat?.number||!reg(row.registration_number)||reg(c.registration_number)!==reg(row.registration_number))return 0;
+ const e=c.evidence,lot=e?.lot_reference;
+ const src='https://www.wmb.jp/modules/datafile/?page=index_motordata';
+ const target='2026-12-10',end='2026-12-05',start='2026-11-25';
+ const detail='https://info.wmb.jp/sp/motor.php?no='+row.motor.number;
+ const draw='https://www.boatrace.jp/owpc/pc/race/rankingmotor?hd=20261210&jcd=20';
+ if(e?.method!=='official_relay'||e.draw_match_scope!=='motor_and_boat'||e.draw_assignment_source_url!==draw||
+  e.meeting_start_jst!==target||officialId(e.racecard_source_url)!==id||officialId(e.meeting_start_source_url)!==id||
+  e.statistics_edition_source_url!==src||e.source_url!==detail||e.source_as_of_date_jst!==end||
+  e.verified_prior_series_count!==2||e.three_meetings_available!==false||
+  e.publication_before_deadline_verified!==false||lot?.source_url!==src||lot?.calendar_source_url!=='https://www.wmb.jp/modules/raceinfo/'||
+  lot.use_started_jst!==start||lot.officially_checked_through_jst!==end||lot.current_racecard_two_place_rates_matched!==true)return 0;
+ const used=list(c.meetings),unused=list(e.not_used_series);
+ if(used.length!==validCount||e.available_used_meetings!==used.length||used.length+unused.length!==2||
+   used.some(x=>x?.source_url!==detail||x.pre_race_publication_verified!==false)||
+   unused.some(x=>x?.status!=='officially_not_used'))return 0;
+ const spans=new Set([...used,...unused].map(x=>x?.period_start_jst+'/'+x?.period_end_jst));
+ if(spans.size!==2||!spans.has('2026-11-25/2026-11-29')||!spans.has('2026-12-01/2026-12-05'))return 0;
+ return 1+unused.length;
+}
 function motorHistoryCoverage(d,id){
  const target=id?dateOf(id):null, seen=new Set(), boats=[];
  for(const row of list(d?.racers)){
@@ -132,16 +157,20 @@ function motorHistoryCoverage(d,id){
   const confirmed=Math.min(3,new Set(cf).size);
   const confirmedStarts=new Set(cf);
   const reference=Math.min(3-confirmed,new Set(rp.filter(start=>!confirmedStarts.has(start))).size);
-  boats.push({frame,confirmed_meetings:confirmed,reference_candidate_meetings:reference,missing_meetings:3-confirmed-reference,
+  const notApplicable=identity&&!rawConfirmed.length?wakaNotApplicable019(id,row,c,reference,confirmed):0;
+  boats.push({frame,confirmed_meetings:confirmed,reference_candidate_meetings:reference,
+   ...(notApplicable?{not_applicable_meetings:notApplicable}:{}),missing_meetings:3-confirmed-reference-notApplicable,
    invalid_confirmed_rows:rawConfirmed.length-cf.length,invalid_candidate_rows:rawCandidate.length-rp.length});
  }
  boats.sort((a,b)=>a.frame-b.frame);
  const confirmed=boats.reduce((n,r)=>n+r.confirmed_meetings,0),reference=boats.reduce((n,r)=>n+r.reference_candidate_meetings,0);
- return {expected_meetings:18,confirmed_meetings:confirmed,reference_candidate_meetings:reference,missing_meetings:18-confirmed-reference,
+ const notApplicable=boats.reduce((n,r)=>n+(r.not_applicable_meetings??0),0);
+ return {expected_meetings:18,confirmed_meetings:confirmed,reference_candidate_meetings:reference,
+  ...(notApplicable?{not_applicable_meetings:notApplicable}:{}),missing_meetings:18-confirmed-reference-notApplicable,
   reference_candidates_verified_for_pre_race_use:false,by_frame:boats};
 }
 function motorCoverageCaption(h){
- return '確定履歴 '+h.confirmed_meetings+'/'+h.expected_meetings+'節 ／ 参考候補 '+h.reference_candidate_meetings+'/'+h.expected_meetings+'節 ／ 不足 '+h.missing_meetings+'節';
+ return '確定履歴 '+h.confirmed_meetings+'/'+h.expected_meetings+'節 ／ 参考候補 '+h.reference_candidate_meetings+'/'+h.expected_meetings+'節 ／ 不足 '+h.missing_meetings+'節'+(h.not_applicable_meetings?' ／ 対象外 '+h.not_applicable_meetings+'節（新モーター・未使用）':'');
 }
 function inspect(d){
  const issues=[], out=(...a)=>issues.push(issue(type,...a)); let type=null;
@@ -252,7 +281,9 @@ function inspect(d){
     out('racers.motor_history_coverage','開催期間・対象レース・艇・機番を照合できない履歴行は件数から外しました。','review','unconfirmed',frame);
    if(h.confirmed_meetings<3){
     const caption='確定履歴 '+h.confirmed_meetings+'/3節、参考候補 '+h.reference_candidate_meetings+'/3節、不足 '+h.missing_meetings+'節。';
-    if(h.missing_meetings)
+    if(h.not_applicable_meetings)
+     out('racers.motor_history_coverage',caption+'対象外 '+h.not_applicable_meetings+'節（新モーターの前開催数・公式未使用）。締切前の掲載は未確認です。','review','reference_only',frame);
+    else if(h.missing_meetings)
      out('racers.motor_history_coverage',caption+'不足分だけ公式使用履歴を確認してください。','review','missing',frame);
     else
      out('racers.motor_history_coverage',caption+'資料はそろっています。確定履歴・締切前掲載とは区別してください。','review','reference_only',frame);
@@ -402,7 +433,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.8',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.9',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
@@ -410,7 +441,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.1.8',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.1.9',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
