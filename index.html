@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.1.9</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.2.0</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -132,8 +132,32 @@ function wakaNotApplicable019(id,row,c,validCount,confirmedCount){
  if(spans.size!==2||!spans.has('2026-11-25/2026-11-29')||!spans.has('2026-12-01/2026-12-05'))return 0;
  return 1+unused.length;
 }
+function kojimaOpeningWithoutPrior020(d,id){
+ if(!/^20261210-16-(0[1-9]|1[0-2])$/.test(id??'')||d?.race_id!==id||
+   officialId(d?.race_identity?.official_race_url)!==id||has(d?.racecard_refresh_review))return false;
+ const lot=d.equipment_lot_reference,date='2026-12-10';
+ const draw='https://www.boatrace.jp/owpc/pc/race/rankingmotor?hd=20261210&jcd=16';
+ if(lot?.source_url!=='https://www.kojimaboat.jp/00info/2026.htm'||lot.use_start_jst!==date||
+    lot.basis!=='official_scheduled_opening_meeting'||lot.opening_day_check!=='notice_and_six_assignments_matched'||
+    lot.prior_meeting_state!=='none_before_official_opening_day'||lot.assignments_crosschecked_with_draw!==true||
+    lot.draw_assignment_checked_boats!==6||lot.draw_assignment_source_url!==draw||
+    lot.draw_assignment_publication_before_deadline_verified!==false||
+    list(lot.draw_assignment_matched_frames).slice().sort((a,b)=>a-b).join()!=='1,2,3,4,5,6')return false;
+ const rows=list(d.racers);
+ if(rows.length!==6||rows.map(r=>r?.frame).slice().sort((a,b)=>a-b).join()!=='1,2,3,4,5,6'||
+    [r=>reg(r.registration_number),r=>r.motor?.number,r=>r.boat?.number].some(k=>new Set(rows.map(k)).size!==6))return false;
+ return rows.every(r=>{
+  const a=r.equipment_draw_assignment;
+  return Number.isInteger(r.motor?.number)&&r.motor.number>0&&Number.isInteger(r.boat?.number)&&r.boat.number>0&&
+   a?.status==='matched_reference'&&a.source_url===draw&&a.source_page_date_jst===date&&
+   reg(a.registration_number)!==null&&reg(a.registration_number)===reg(r.registration_number)&&
+   a.motor_number===r.motor.number&&a.boat_number===r.boat.number&&a.publication_before_deadline_verified===false&&
+   Array.isArray(r.recent_motor_meetings)&&!r.recent_motor_meetings.length&&!has(r.prior_motor_history_candidates)&&
+   !has(r.retrospective_motor_history_candidates)&&!list(r.recent_runs).length;
+ });
+}
 function motorHistoryCoverage(d,id){
- const target=id?dateOf(id):null, seen=new Set(), boats=[];
+ const target=id?dateOf(id):null, seen=new Set(), boats=[],opening=kojimaOpeningWithoutPrior020(d,id);
  for(const row of list(d?.racers)){
   const frame=Number(row?.frame);
   if(!Number.isInteger(frame)||frame<1||frame>6||seen.has(frame))continue;
@@ -157,7 +181,7 @@ function motorHistoryCoverage(d,id){
   const confirmed=Math.min(3,new Set(cf).size);
   const confirmedStarts=new Set(cf);
   const reference=Math.min(3-confirmed,new Set(rp.filter(start=>!confirmedStarts.has(start))).size);
-  const notApplicable=identity&&!rawConfirmed.length?wakaNotApplicable019(id,row,c,reference,confirmed):0;
+  const notApplicable=opening?3:identity&&!rawConfirmed.length?wakaNotApplicable019(id,row,c,reference,confirmed):0;
   boats.push({frame,confirmed_meetings:confirmed,reference_candidate_meetings:reference,
    ...(notApplicable?{not_applicable_meetings:notApplicable}:{}),missing_meetings:3-confirmed-reference-notApplicable,
    invalid_confirmed_rows:rawConfirmed.length-cf.length,invalid_candidate_rows:rawCandidate.length-rp.length});
@@ -167,10 +191,10 @@ function motorHistoryCoverage(d,id){
  const notApplicable=boats.reduce((n,r)=>n+(r.not_applicable_meetings??0),0);
  return {expected_meetings:18,confirmed_meetings:confirmed,reference_candidate_meetings:reference,
   ...(notApplicable?{not_applicable_meetings:notApplicable}:{}),missing_meetings:18-confirmed-reference-notApplicable,
-  reference_candidates_verified_for_pre_race_use:false,by_frame:boats};
+  ...(opening?{opening_day_no_prior_history:true}:{}),reference_candidates_verified_for_pre_race_use:false,by_frame:boats};
 }
 function motorCoverageCaption(h){
- return '確定履歴 '+h.confirmed_meetings+'/'+h.expected_meetings+'節 ／ 参考候補 '+h.reference_candidate_meetings+'/'+h.expected_meetings+'節 ／ 不足 '+h.missing_meetings+'節'+(h.not_applicable_meetings?' ／ 対象外 '+h.not_applicable_meetings+'節（新モーター・未使用）':'');
+ return '確定履歴 '+h.confirmed_meetings+'/'+h.expected_meetings+'節 ／ 参考候補 '+h.reference_candidate_meetings+'/'+h.expected_meetings+'節 ／ 不足 '+h.missing_meetings+'節'+(h.not_applicable_meetings?' ／ 対象外 '+h.not_applicable_meetings+'節'+(h.opening_day_no_prior_history?'（新モーター初日）':'（新モーター・未使用）'):'');
 }
 function inspect(d){
  const issues=[], out=(...a)=>issues.push(issue(type,...a)); let type=null;
@@ -281,7 +305,9 @@ function inspect(d){
     out('racers.motor_history_coverage','開催期間・対象レース・艇・機番を照合できない履歴行は件数から外しました。','review','unconfirmed',frame);
    if(h.confirmed_meetings<3){
     const caption='確定履歴 '+h.confirmed_meetings+'/3節、参考候補 '+h.reference_candidate_meetings+'/3節、不足 '+h.missing_meetings+'節。';
-    if(h.not_applicable_meetings)
+    if(motorHistory.opening_day_no_prior_history)
+     out('racers.motor_history_coverage','新モーター初日。前節履歴は対象外です（前節なし）。','notice','not_applicable',frame);
+    else if(h.not_applicable_meetings)
      out('racers.motor_history_coverage',caption+'対象外 '+h.not_applicable_meetings+'節（新モーターの前開催数・公式未使用）。締切前の掲載は未確認です。','review','reference_only',frame);
     else if(h.missing_meetings)
      out('racers.motor_history_coverage',caption+'不足分だけ公式使用履歴を確認してください。','review','missing',frame);
@@ -433,7 +459,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.1.9',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.0',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
@@ -441,7 +467,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.1.9',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.2.0',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -558,7 +584,7 @@ function showTopCheck(board){
   line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走':'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
   line('athlete','個人コース別',state(courses,6),athlete?courses+'/6人':'未受信',cuts('athlete',courses?'母数・集計期間は詳細へ':'')),
   line('past_three','選手の過去3節',state(pastN,6),past||athlete?.past_three?'3節あり '+pastN+'/6人':'未受信',cuts('past_three',pastN?'各走のST・進入は別に確認':'')),
-  line('motor','モーター使用履歴',official===18?'good':official||candidates?'review':'missing',history?Watch.motorCoverageCaption(history):'未受信',cuts('motor',candidates?'参考候補の締切前掲載は未確認':'')),
+  line('motor','モーター使用履歴',official===18?'good':official||candidates||history?.not_applicable_meetings?'review':'missing',history?Watch.motorCoverageCaption(history):'未受信',cuts('motor',history?.opening_day_no_prior_history?'新モーターの初日なので前節なし':candidates?'参考候補の締切前掲載は未確認':'')),
   line('weather','場内気象・水面',confirmedWeather?'good':weather?'review':'missing',weather?(previous?peak.reference_race_number+'R時点の参考 ／ 対象Rの実測なし':confirmedWeather?'場内気象あり':'受信済み ／ 対象Rの実測は要確認'):'未受信',cuts('weather',weather?'水面・潮汐などは詳細へ':'')),
   line('odds','オッズ',state(odds?.checked??0,185),odds?'画像照合 '+odds.checked+'/185件':'未受信',cuts('odds',keys.length?'値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':''):'')),
   line('exhibition','展示・直前情報',displayed===6?'good':display?'review':'missing',display?'展示タイム・ST・進入 '+displayed+'/6艇':'専用資料は未受信',cuts('exhibition',''))
