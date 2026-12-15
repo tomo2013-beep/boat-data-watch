@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.2.2</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、要約室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.2.3</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -49,12 +49,12 @@
 <details id="issueDetails"><summary>不足・矛盾・確認待ちの詳細</summary><ul id="issues"></ul></details>
 <details id="notes" hidden><summary>その他の確認メモ</summary><ul id="noteList"></ul></details>
 </div></section>
-<section aria-labelledby="deliver"><h2 id="deliver"><span class="step">3.</span> 要約室に渡す</h2><p class="faint">元の調査JSONと出典を残します。締切後の資料や締切前と確認できない資料は、事前欄と分けます。</p>
+<section aria-labelledby="deliver"><h2 id="deliver"><span class="step">3.</span> 工程実行管理室に渡す</h2><p class="faint">元の調査JSONと出典を残します。締切後の資料や締切前と確認できない資料は、事前欄と分けます。</p>
 <label id="partialLabel" hidden><input type="checkbox" id="partial"> 未確認の理由を付けて引き継ぐ</label>
-<p id="gate" role="status">JSONを読み込むと引き継げます。</p><div class="bar"><button id="download" disabled>行程実行管理室用JSON出力</button><button id="copy" class="ghost" disabled>統合JSONをコピー</button><button id="memo" class="ghost" disabled>要約室向けのメモをコピー</button></div>
+<p id="gate" role="status">JSONを読み込むと引き継げます。</p><div class="bar"><button id="download" disabled>行程実行管理室用JSON出力</button><button id="copy" class="ghost" disabled>統合JSONをコピー</button></div>
 <p id="exportMessage" role="status"></p><textarea id="fallback" aria-label="コピー用の統合JSON" readonly hidden></textarea>
 </section>
-<footer>読み込んだ資料はこのタブのみ。閉じる前に、再開用の途中保存ファイルや要約室用の統合JSONを端末に保存してください。予想・買い目・自動送信は行いません。</footer>
+<footer>読み込んだ資料はこのタブのみ。閉じる前に、再開用の途中保存ファイルや工程実行管理室用の統合JSONを端末に保存してください。予想・買い目・自動送信は行いません。</footer>
 </main><script>const Watch=(()=>{
 'use strict';
 const spec={athlete:'選手・今節成績',motor:'モーター調査',past_three:'過去3節全走',weather:'気象・水面',odds:'オッズ監査',exhibition:'展示・直前情報'};
@@ -481,7 +481,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.2',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.3',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
   odds_review:b.oddsReview?{expected:185,app_confirmed:b.oddsReview.app_confirmed,app_review_complete:b.oddsReview.app_review_complete,
@@ -493,7 +493,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.2.2',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.2.3',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -533,22 +533,7 @@ function restore(doc,races){
  if(!seen.has(doc.selected_race_id))error('途中保存の選択レースが不正です');
  return {races:next,selected:doc.selected_race_id,added,duplicates};
 }
-function handoffMemo(p){
- if(!p||p.schema!=='boat-data-watch-handoff/1.0')return null;
- const names=m=>Object.keys(m??{}).map(k=>spec[k]??k).join('、')||'なし';
- return [
-  '【競艇データ分析・要約室への引き継ぎ】',
-  '対象：'+p.race_id+(p.deadline_jst?' ／ 締切予定 '+p.deadline_jst.slice(11,16)+' JST':' ／ 締切予定 未確認'),
-  '添付：boat_data_watch_'+p.race_id+'.json',
-  '状態：'+p.handoff_status+'（未受信：'+p.missing_sources.map(k=>spec[k]??k).join('、').replace(/^$/,'なし')+'）',
-  ...(p.motor_history_coverage?['モーター使用履歴：'+motorCoverageCaption(p.motor_history_coverage)+(p.motor_history_coverage.reference_candidate_meetings?'。参考候補の締切前掲載は未確認。':'。')]:[]),
-  ...(p.odds_review?['オッズ：アプリ内で '+p.odds_review.app_confirmed+'/185件 確認済み（元画像を目視 '+p.odds_review.visual_checked+'件／OCR照合済み・目視不要 '+p.odds_review.ocr_no_visual_review+'件）。要約室による独立照合や締切前確認とは別。']:[]),
-  '締切前と申告された資料：'+names(p.research_by_source)+'。公開時刻の独立確認ではありません。',
-  '参考・事前未確認：'+names(p.reference_only_sources)+' ／ 締切以後：'+names(p.after_cutoff_sources)+' ／ 時刻異常：'+names(p.timestamp_quarantine),
-  '事前未確認・締切以後・時刻異常の資料を事前の確定値に混ぜず、issues と元資料を確認し、既存の28工程・14項目の監査を続けてください。'
- ].join('\n');
-}
-return {inspect,board,output,spec,expected,jst,draft,restore,handoffMemo,draftSchema,limit,reviewQueue,strictID,officialId,reviewMemo,reviewItemLine,motorCoverageCaption};
+return {inspect,board,output,spec,expected,jst,draft,restore,draftSchema,limit,reviewQueue,strictID,officialId,reviewMemo,reviewItemLine,motorCoverageCaption};
 })();
 </script><script>(()=>{
 const $=id=>document.getElementById(id),node=(t,s,c)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=s;if(c)e.className=c;return e};
@@ -558,7 +543,7 @@ const titles={reported_predeadline:'時刻条件を通過',content_review:'内�
 function active(group){return [...group.values()].map(s=>s.revisions[s.current]);}
 function updateExport(){
  const p=b&&Watch.output(b,$('partial').checked);
- $('download').disabled=$('copy').disabled=$('memo').disabled=!p||busy;
+ $('download').disabled=$('copy').disabled=!p||busy;
  $('saveDraft').disabled=!races.size||busy;
  $('partialLabel').hidden=!b||b.block||!b.needs;
  $('gate').textContent=!b?'JSONを読み込むと引き継げます。':b.block?'矛盾があります。修正版に切り替えるまで出力しません。':!p?'不足あり。理由付きで渡す場合は上の欄を選んでください。':p.handoff_status+' · 要約室で最終監査';
@@ -759,15 +744,14 @@ $('download').onclick=()=>{
  const ok=saveLocal(p,'boat_data_watch_'+p.race_id+'.json');
  $('exportMessage').textContent=ok?'統合JSONの保存を開始しました。':'統合JSONが大きすぎて保存できません。';
 };
-async function copyText(asMemo){
- const p=updateExport();if(!p)return;const value=asMemo?Watch.handoffMemo(p):JSON.stringify(p,null,2),snapshot=b;
- $('fallback').setAttribute('aria-label',asMemo?'要約室向けの引継ぎメモ':'コピー用の統合JSON');
+async function copyText(){
+ const p=updateExport();if(!p)return;const value=JSON.stringify(p,null,2),snapshot=b;
  try{
   await navigator.clipboard.writeText(value);
-  if(b===snapshot)$('exportMessage').textContent=asMemo?'引継ぎメモをコピーしました。要約室には統合JSONも添付してください。':'統合JSONをコピーしました。';
+  if(b===snapshot)$('exportMessage').textContent='統合JSONをコピーしました。';
  }catch{
   if(b!==snapshot)return;const f=$('fallback');f.hidden=false;f.value=value;f.focus();f.select();
-  $('exportMessage').textContent=asMemo?'選択したメモをコピーし、統合JSONと一緒に要約室へ渡してください。':'自動コピーできませんでした。選択したテキストをコピーするか、ファイルを保存してください。';
+  $('exportMessage').textContent='自動コピーできませんでした。選択したテキストをコピーするか、ファイルを保存してください。';
  }
 }
 $('copyReviewPlan').onclick=async()=>{
@@ -784,8 +768,7 @@ $('copyReviewPlan').onclick=async()=>{
   $('reviewCopyStatus').textContent='自動コピーできません。選択したリストを手動でコピーしてください。';
  }
 };
-$('copy').onclick=()=>copyText(false);
-$('memo').onclick=()=>copyText(true);
+$('copy').onclick=copyText;
 redraw();
 })();
 </script></body></html>
