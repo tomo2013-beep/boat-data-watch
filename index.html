@@ -198,6 +198,10 @@ function motorHistoryCoverage(d,id){
 function motorCoverageCaption(h){
  return '確定履歴 '+h.confirmed_meetings+'/'+h.expected_meetings+'節 ／ 参考候補 '+h.reference_candidate_meetings+'/'+h.expected_meetings+'節 ／ 不足 '+h.missing_meetings+'節'+(h.not_applicable_meetings?' ／ 対象外 '+h.not_applicable_meetings+'節'+(h.opening_day_no_prior_history?'（新モーター初日）':h.opening_meeting_no_prior_history?'（新モーター初節）':'（新モーター・未使用）'):'');
 }
+function exhibitionAbsent024(d,r){
+ return d?.schema==='boat-exhibition-research/1.0'&&d.response_identity_status==='matched'&&d.status==='complete_active_reference'&&Number.isInteger(d.coverage?.not_applicable)&&d.coverage.not_applicable>=1&&d.coverage.not_applicable<=5&&d.coverage.applicable_expected===6-d.coverage.not_applicable&&d.coverage.complete===d.coverage.applicable_expected&&r?.participation_status==='official_absence_display'&&
+   String(r.source_table_row_class||'').split(/\s+/).includes('is-miss')&&r.exhibition_time_seconds===null&&r.exhibition_st===null&&r.exhibition_course===null;
+}
 function inspect(d){
  const issues=[], out=(...a)=>issues.push(issue(type,...a)); let type=null;
  if(!obj(d))return {issues:[issue(null,'$','JSONオブジェクトが必要です。','block','malformed')]};
@@ -328,6 +332,7 @@ function inspect(d){
  }
  if(type==='exhibition'){const courses=rowList(type,d).map(r=>r?.exhibition_course).filter(Number.isInteger);if(new Set(courses).size!==courses.length)out('racers.exhibition_course','展示進入のコースが重複しています。','block','mismatch');}
  if(type==='exhibition')for(const r of rowList(type,d)){
+  if(exhibitionAbsent024(d,r)){out('racers.official_absence','公式表の欠場表示・展示対象外候補（アプリ取得・参考）。','notice','reference_only',r.frame);continue;}
   if(!finite(r?.exhibition_time_seconds,1,99))out('racers.exhibition_time_seconds','展示タイムが未確認または不正です。','review',stateOf(r?.exhibition_time_seconds),r?.frame??null);
   if(!(finite(r?.exhibition_st,0,1)||typeof r?.exhibition_st==='string'&&/^(?:[FL])?(?:0?\.\d{1,3}|1\.0{1,3})$/.test(r.exhibition_st))||!Number.isInteger(r?.exhibition_course)||r.exhibition_course<1||r.exhibition_course>6)out('racers.exhibition_st / exhibition_course','展示ST・展示進入が未確認です。','review','unconfirmed',r?.frame??null);
  }
@@ -554,7 +559,7 @@ function restore(doc,races){
  if(!seen.has(doc.selected_race_id))error('途中保存の選択レースが不正です');
  return {races:next,selected:doc.selected_race_id,added,duplicates};
 }
-return {inspect,board,output,spec,expected,jst,draft,restore,draftSchema,limit,reviewQueue,strictID,officialId,reviewMemo,reviewItemLine,motorCoverageCaption};
+return {inspect,board,output,spec,expected,jst,draft,restore,draftSchema,limit,reviewQueue,strictID,officialId,reviewMemo,reviewItemLine,motorCoverageCaption,exhibitionAbsent024};
 })();
 </script><script>(()=>{
 const $=id=>document.getElementById(id),node=(t,s,c)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=s;if(c)e.className=c;return e};
@@ -613,6 +618,8 @@ function showTopCheck(board){
  const displayed=count(display?.racers,r=>typeof r?.exhibition_time_seconds==='number'&&r.exhibition_time_seconds>=1&&r.exhibition_time_seconds<=99&&
    (typeof r.exhibition_st==='number'&&r.exhibition_st>=0&&r.exhibition_st<=1||typeof r.exhibition_st==='string'&&/^(?:[FL])?(?:0?\.\d{1,3}|1\.0{1,3})$/.test(r.exhibition_st))&&
    Number.isInteger(r.exhibition_course)&&r.exhibition_course>=1&&r.exhibition_course<=6);
+ const absent=rows(display?.racers).filter(r=>Watch.exhibitionAbsent024(display,r)).length;
+ const displayExpected=6-absent;
  const keys=odds?.unread_combinations?.slice(0,3)??[];
  const groups=[
   line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走':'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
@@ -621,7 +628,7 @@ function showTopCheck(board){
   line('motor','モーター使用履歴',official===18?'good':official||candidates||history?.not_applicable_meetings?'review':'missing',history?Watch.motorCoverageCaption(history):'未受信',cuts('motor',history?.opening_day_no_prior_history?'新モーターの初日なので前節なし':history?.opening_meeting_no_prior_history?'新モーターの初節なので前節なし':candidates?'参考候補の締切前掲載は未確認':'')),
   line('weather','場内気象・水面',confirmedWeather?'good':weather?'review':'missing',weather?(previous?peak.reference_race_number+'R時点の参考 ／ 対象Rの実測なし':confirmedWeather?'場内気象あり':'受信済み ／ 対象Rの実測は要確認'):'未受信',cuts('weather',weather?'水面・潮汐などは詳細へ':'')),
   line('odds','オッズ',odds?.app_review_complete?'good':odds?'review':'missing',odds?odds.app_confirmed+'/185件 確認済み（アプリ内）':'未受信',cuts('odds',odds?'目視 '+odds.checked+'件 ／ OCR照合済み・目視不要 '+odds.ocr_no_visual_review+'件'+(keys.length?' ／ 値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':''):''):'')),
-  line('exhibition','展示・直前情報',displayed===6?'good':display?'review':'missing',display?'展示タイム・ST・進入 '+displayed+'/6艇'+(display.status==='publication_pending'?'（公式発表待ち）':''):weather?.exhibition_research?'気象JSON内の展示は未確認':'専用資料は未受信',cuts('exhibition',display&&board.embedded.exhibition?'気象JSON内包・公式参考（周回・回り足・直線は別資料）':''))
+  line('exhibition','展示・直前情報',displayed===displayExpected&&displayExpected>0?'good':display?'review':'missing',display?'展示タイム・ST・進入 '+displayed+'/'+displayExpected+'艇'+(absent?'（公式欠場表示 '+absent+'艇）':'')+(display.status==='publication_pending'?'（公式発表待ち）':''):weather?.exhibition_research?'気象JSON内の展示は未確認':'専用資料は未受信',cuts('exhibition',display&&board.embedded.exhibition?'気象JSON内包・公式参考（周回・回り足・直線は別資料）':''))
  ];
  items.replaceChildren(...groups);
 }
