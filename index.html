@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.2.6</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.2.7</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -317,6 +317,14 @@ function inspect(d){
    for(const s of list(r?.earlier_runs)){const day=s?.race_date_jst??s?.date_jst;if(validDay(day)&&id&&(day>dateOf(id)||(day===dateOf(id)&&+s.race_number>=+id.slice(-2))))out('current_session.racers.earlier_runs','対象R以降の今節成績が含まれています。','block','mismatch',f)}
   }
   if(list(c.racers).some(x=>!obj(x?.basic)&&!obj(x?.performance)))out('current_session.racers.basic','この選手JSONからは級別・全国／当地成績の値を照合できません。出走表を要約室で確認してください。','review','missing');
+  if(d.app_version==='1.0.80')for(const r of list(c.racers)){
+   const b=r.basic,f=r.boat_number;
+   const full=obj(b)&&/^(A1|A2|B1|B2)$/.test(b.grade||'')&&typeof b.branch==='string'&&!!b.branch.trim()&&
+    [b.national,b.local].every(x=>obj(x)&&finite(x.win_rate,0,10)&&finite(x.two_place_rate_pct,0,100)&&finite(x.three_place_rate_pct,0,100)&&x.two_place_rate_pct<=x.three_place_rate_pct)&&
+    finite(b.average_st_seconds,0,1.999)&&[b.f_count,b.l_count].every(v=>Number.isInteger(v)&&v>=0&&v<=999);
+   if(obj(b)&&officialId(r.basic_source_url)!==id)out('current_session.racers.basic_source_url','基礎成績の出典が対象Rと一致しません。','block','mismatch',f);
+   if(!full)out('current_session.racers.basic','基礎成績に空欄・範囲外があります。','review','missing',f);
+  }
   const cp=d.period_course_performance??d.individual_course_performance;
   if(!cp)out('individual_course_performance','個人コース別成績の資料がありません。','review','missing');
   else {
@@ -380,7 +388,7 @@ function inspect(d){
  let originalAudit=null;if(type==='exhibition'){originalAudit=originalTimingAudit025(d);if(originalAudit?.status==='invalid')out('original_exhibition','会場独自タイムの対象・出典・時刻・数値が一致しません。追加3項目は判断に使わないでください。','review','unconfirmed');}
  let odds=null;
  if(type==='odds'){
-  const entries=list(d.odds),seen=new Set(),counts={},unreadKeys=[];let dup=0,invalid=0,missing=0,checked=0,pending=0,hold=0,ocr=0;
+  const entries=list(d.odds),seen=new Set(),counts={},unreadKeys=[];let dup=0,invalid=0,missing=0,checked=0,pending=0,hold=0,ocr=0,zero=0;const zeroKeys=[];
   const summary=d.summary;
   const hasV220Audit=d.app_version==='2.2.20'&&d.version==='2.2.4'&&
     d.phase==='データ分析・要約室への最新再集計'&&summary?.total===185&&
@@ -392,6 +400,11 @@ function inspect(d){
    (counts[r.bet_type]??={present:0,confirmed:0}).present++;
    const value=r.odds, isHold=['hold','held','pending_hold','保留'].includes(r.review_state)||r.classification==='保留';
    if(isHold)hold++;
+   if(d.app_version==='2.2.32'&&has(r.source_display)){
+    const validZero=['0','0.0'].includes(r.source_display)&&value===null&&r.source_display_verified===false&&r.image_verified===false&&r.usable_as_confirmed_odds===false&&r.classification===r.source_display+'表示（OCR・倍率対象外）'&&!isHold&&!r.image_format_mismatch&&!r.ocr_tile_ambiguous;
+    if(validZero){zero++;zeroKeys.push(key);continue;}
+    invalid++;continue;
+   }
    if(!has(value)){missing++;unreadKeys.push(key);continue}
    if(!finite(value,1,Number.MAX_SAFE_INTEGER)||r.image_format_mismatch===true){invalid++;continue}
    if(r.image_verified===true&&r.usable_as_confirmed_odds!==false&&!isHold&&r.ocr_tile_ambiguous!==true){checked++;counts[r.bet_type].confirmed++}
@@ -409,16 +422,21 @@ function inspect(d){
    pending+=ocr;ocr=0;
    out('odds.review_summary','オッズ原本の監査集計が明細と一致しません。','review','unconfirmed');
   }
+  const appPriority=d.app_version==='2.2.32'&&summary?.total===185&&!dup&&!invalid&&!missingKeys.length&&summary.image_verified===checked&&summary.source_zero_display===zero&&summary.unread===missing&&summary.filled===checked+pending+ocr&&summary.ocr_reference_unverified===pending+ocr&&Number.isInteger(summary.needs_review)&&summary.needs_review>=0&&summary.needs_review<=pending+missing+zero+hold?summary.needs_review:null;
+  if(d.app_version==='2.2.32'&&appPriority===null)out('odds.review_summary','出力元の優先確認件数は明細と照合できません。','review','unconfirmed');
   const appConfirmed=checked+ocr;
-  const complete=entries.length===185&&!dup&&!invalid&&!missingKeys.length&&!missing&&!pending&&!hold&&appConfirmed===185;
-  if(missing||pending||hold)out('odds.review','未読'+missing+'、要確認'+pending+'、保留'+hold+'。'+
+  const complete=entries.length===185&&!dup&&!invalid&&!missingKeys.length&&!missing&&!pending&&!hold&&!zero&&appConfirmed===185;
+  if(missing||pending||hold||zero)out('odds.review','未読'+missing+'、画像未照合'+pending+'、0表示（倍率対象外・未照合）'+zero+'、保留'+hold+'。'+(appPriority!==null?' 出力元の優先確認 '+appPriority+'件（アプリ申告・目視確認済ではありません）。':'')+
    (unreadKeys.length?' 値なし：'+unreadKeys.slice(0,6).map(k=>k.replace(':',' ')).join('、')+(unreadKeys.length>6?' ほか':'')+'。':''),'review','unconfirmed');
   odds={rows:entries.length,checked,ocr_no_visual_review:ocr,app_confirmed:appConfirmed,app_review_complete:complete,
-   unread:missing,unverified:pending,hold,duplicates:dup,invalid,missing_combinations:missingKeys,unread_combinations:unreadKeys,by_type:counts};
+   unread:missing,unverified:pending,source_zero_display:zero,source_zero_combinations:zeroKeys,app_priority_review_reported:appPriority,hold,duplicates:dup,invalid,missing_combinations:missingKeys,unread_combinations:unreadKeys,by_type:counts};
  }
+ const weatherEvidence=d.reference_data?.site_weather_evidence_v207;
+ const weatherRetrieved=type==='weather'&&d.diagnostics?.venue_weather?.source_matches===true&&officialId(weatherEvidence?.source_url)===id&&
+  /^[0-9a-f]{64}$/i.test(weatherEvidence?.html_sha256||'')&&stamp(weatherEvidence?.retrieved_at)!==null?weatherEvidence.retrieved_at:null;
  const receivedCandidates=(type==='athlete'?[d.current_session?.data?.source?.retrieved_at??d.source?.retrieved_at,d.past_three?.retrieved_at_jst,d.period_course_performance?.read_at_jst]
   :type==='motor'?list(d.sources).map(s=>s?.retrieved_at_jst??s?.ingested_at_jst)
-  :type==='weather'?[d.diagnostics?.venue_weather?.display_time_audit?.retrieved_at_jst]
+  :type==='weather'?[d.diagnostics?.venue_weather?.display_time_audit?.retrieved_at_jst??weatherRetrieved]
   :type==='odds'?[oddsMeta.map(m=>m.screenshot_time).filter(known).find(x=>shotClock(x))]
   :[d.retrieved_at_jst]);
  if(type==='odds'&&id){const t=receivedCandidates[0];if(typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(t))receivedCandidates[0]=dateOf(id)+'T'+t+'+09:00';}
@@ -549,20 +567,20 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.6',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.7',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   original_exhibition_audit:b.slots.get('exhibition')?.audit.originalAudit??null,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
   odds_review:b.oddsReview?{expected:185,app_confirmed:b.oddsReview.app_confirmed,app_review_complete:b.oddsReview.app_review_complete,
    visual_checked:b.oddsReview.checked,ocr_no_visual_review:b.oddsReview.ocr_no_visual_review,needs_review:b.oddsReview.unverified,
-   unread:b.oddsReview.unread,hold:b.oddsReview.hold,invalid:b.oddsReview.invalid,duplicates:b.oddsReview.duplicates,
+   unread:b.oddsReview.unread,source_zero_display:b.oddsReview.source_zero_display,app_priority_review_reported:b.oddsReview.app_priority_review_reported,hold:b.oddsReview.hold,invalid:b.oddsReview.invalid,duplicates:b.oddsReview.duplicates,
    missing_combinations:b.oddsReview.missing_combinations.length,status_scope:'app_review_only',independent_visual_review_verified:false}:null,
   research_by_source:b.pre,reference_only_sources:b.reference,after_cutoff_sources:b.after,timestamp_quarantine:b.uncertain,
   handoff_note:'research_by_source は各資料が申告する事前区分で、監視室が公開時刻を独立保証するものではない。他の3欄を事前予想用に混ぜず、要約室の28工程・14項目監査を継続してください。朝の選別評価や予想は含めません。'};
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.2.6',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.2.7',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -650,6 +668,7 @@ function showTopCheck(board){
  const athlete=doc('athlete'),motor=doc('motor'),past=doc('past_three'),weather=doc('weather'),odds=doc('odds')?board.slots.get('odds')?.audit.odds:null,display=doc('exhibition');
  const current=athlete?.current_session?.data??athlete;
  const crew=count(current?.racers,x=>/^\d{4}$/.test(String(x?.registration_number??'')));
+ const basicRows=count(current?.racers,x=>x?.basic&&typeof x.basic==='object');
  const runs=rows(current?.racers).reduce((t,x)=>t+rows(x?.earlier_runs).length,0);
  const course=athlete?.period_course_performance??athlete?.individual_course_performance;
  const courses=count(course?.racers,x=>rows(x?.courses).length>0);
@@ -667,12 +686,12 @@ function showTopCheck(board){
  const displayExpected=6-absent;
  const keys=odds?.unread_combinations?.slice(0,3)??[];
  const groups=[
-  line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走':'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
+  line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走'+(athlete.app_version==='1.0.80'?' ／ 基礎成績 '+basicRows+'/6艇（収録）':''):'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
   line('athlete','個人コース別',state(courses,6),athlete?courses+'/6人':'未受信',cuts('athlete',courses?'母数・集計期間は詳細へ':'')),
   line('past_three','選手の過去3節',state(pastN,6),past||athlete?.past_three?'3節あり '+pastN+'/6人':'未受信',cuts('past_three',pastN?'各走のST・進入は別に確認':'')),
   line('motor','モーター使用履歴',official===18?'good':official||candidates||history?.not_applicable_meetings?'review':'missing',history?Watch.motorCoverageCaption(history):'未受信',cuts('motor',history?.opening_day_no_prior_history?'新モーターの初日なので前節なし':history?.opening_meeting_no_prior_history?'新モーターの初節なので前節なし':candidates?'参考候補の締切前掲載は未確認':'')),
   line('weather','場内気象・水面',confirmedWeather?'good':weather?'review':'missing',weather?(previous?peak.reference_race_number+'R時点の参考 ／ 対象Rの実測なし':confirmedWeather?'場内気象あり':'受信済み ／ 対象Rの実測は要確認'):'未受信',cuts('weather',weather?'水面・潮汐などは詳細へ':'')),
-  line('odds','オッズ',odds?.app_review_complete?'good':odds?'review':'missing',odds?odds.app_confirmed+'/185件 確認済み（アプリ内）':'未受信',cuts('odds',odds?'目視 '+odds.checked+'件 ／ OCR照合済み・目視不要 '+odds.ocr_no_visual_review+'件'+(keys.length?' ／ 値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':''):''):'')),
+  line('odds','オッズ',odds?.app_review_complete?'good':odds?'review':'missing',odds?odds.app_confirmed+'/185件 確認済み（アプリ内）':'未受信',cuts('odds',odds?'目視 '+odds.checked+'件 ／ OCR照合済み・目視不要 '+odds.ocr_no_visual_review+'件 ／ 画像未照合 '+odds.unverified+'件・未読'+odds.unread+'件・0表示 '+odds.source_zero_display+'件'+(odds.app_priority_review_reported!==null?' ／ 出力元の優先確認 '+odds.app_priority_review_reported+'件（申告）':'')+(keys.length?' ／ 値なし：'+keys.map(x=>x.replace(':',' ')).join('、')+(odds.unread>3?' ほか':''):''):'')),
   line('exhibition','展示・直前情報',displayed===displayExpected&&displayExpected>0?'good':display?'review':'missing',display?'展示タイム・ST・進入 '+displayed+'/'+displayExpected+'艇'+(absent?'（公式欠場表示 '+absent+'艇）':'')+(display.status==='publication_pending'?'（公式発表待ち）':''):weather?.exhibition_research?'気象JSON内の展示は未確認':'専用資料は未受信',cuts('exhibition',display&&board.embedded.exhibition?'気象JSON内包・公式参考（'+originalNote+'）':''))
  ];
  items.replaceChildren(...groups);
