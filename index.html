@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.2.9</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.2.10</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -301,8 +301,12 @@ function inspect(d){
    if(meets.some(m=>validDay(start)&&validDay(m?.end_date_jst)&&m.end_date_jst>=start))out(prefix+'.meetings.end_date_jst','今節以降の開催が過去3節に含まれています。','block','mismatch',f);
    if(meets.some(m=>!list(m?.runs).length))out(prefix+'.meetings.runs','全走明細がない節があります。','review','missing',f);
    const runs=meets.flatMap(m=>list(m?.runs));
-   if(runs.some(s=>!has(s?.st)&&!has(s?.incident)))out(prefix+'.runs.st','各走STに未確認があります。','review','unconfirmed',f);
-   if(runs.some(s=>!has(s?.finish)||!has(s?.actual_entry_course)&&!has(s?.incident)))out(prefix+'.runs.finish / actual_entry_course','着順・実進入に未確認があります。','review','unconfirmed',f);
+   const absenceCandidate=s=>d.app_version==='1.0.81'&&/^(欠|欠場)$/.test(s?.finish??'')&&s?.st===null&&s?.actual_entry_course===null&&s?.absence_candidate?.status==='profile_absence_unverified'&&
+    s.absence_candidate.source_url==='https://www.boatrace.jp/owpc/pc/data/racersearch/back3?toban='+regs[i]&&officialId(s.absence_candidate.result_url)===officialId(s.source_url)&&!!officialId(s.source_url)&&
+    meets.some(m=>list(m.runs).includes(s)&&raceId(s.race_date_jst,m.venue_code,s.race_number)===officialId(s.source_url));
+   if(runs.some(absenceCandidate))out(prefix+'.runs.absence_candidate','過去3節公式プロフィールに欠場表記（公式結果は未照合）。欠場候補として区別、ST・実進入は未確認。','review','reference_only',f);
+   if(runs.some(s=>!absenceCandidate(s)&&!has(s?.st)&&!has(s?.incident)))out(prefix+'.runs.st','各走STに未確認があります。','review','unconfirmed',f);
+   if(runs.some(s=>!absenceCandidate(s)&&(!has(s?.finish)||!has(s?.actual_entry_course)&&!has(s?.incident))))out(prefix+'.runs.finish / actual_entry_course','着順・実進入に未確認があります。','review','unconfirmed',f);
    if(runs.some(s=>!has(s?.source_url)))out(prefix+'.runs.source_url','各走の出典に未確認があります。','review','unconfirmed',f);
    if(runs.some(s=>validDay(s?.race_date_jst)&&s.race_date_jst>=dateOf(id||'')))out(prefix+'.runs.race_date_jst','対象日以降の走が過去3節にあります。','block','mismatch',f);
   });
@@ -318,7 +322,7 @@ function inspect(d){
    for(const s of list(r?.earlier_runs)){const day=s?.race_date_jst??s?.date_jst;if(validDay(day)&&id&&(day>dateOf(id)||(day===dateOf(id)&&+s.race_number>=+id.slice(-2))))out('current_session.racers.earlier_runs','対象R以降の今節成績が含まれています。','block','mismatch',f)}
   }
   if(list(c.racers).some(x=>!obj(x?.basic)&&!obj(x?.performance)))out('current_session.racers.basic','この選手JSONからは級別・全国／当地成績の値を照合できません。出走表を要約室で確認してください。','review','missing');
-  if(d.app_version==='1.0.80')for(const r of list(c.racers)){
+  if(['1.0.80','1.0.81'].includes(d.app_version))for(const r of list(c.racers)){
    const b=r.basic,f=r.boat_number;
    const full=obj(b)&&/^(A1|A2|B1|B2)$/.test(b.grade||'')&&typeof b.branch==='string'&&!!b.branch.trim()&&
     [b.national,b.local].every(x=>obj(x)&&finite(x.win_rate,0,10)&&finite(x.two_place_rate_pct,0,100)&&finite(x.three_place_rate_pct,0,100)&&x.two_place_rate_pct<=x.three_place_rate_pct)&&
@@ -335,6 +339,13 @@ function inspect(d){
     if(!frame)out('individual_course_performance.racers.registration_number','個人コース別の登録番号が今節と一致しません。','block','mismatch');
     const rows=list(r?.courses), nums=new Set(rows.map(x=>x?.course));
     if(![1,2,3,4,5,6].every(x=>nums.has(x))||rows.length!==6)out('individual_course_performance.courses','実進入1〜6コースが揃っていません。','review','missing',frame);
+    const noDataClaim=r?.official_profile_status==='no_data_displayed';
+    const noData=noDataClaim&&d.app_version==='1.0.81'&&frame&&cp===d.individual_course_performance&&rows.length===6&&nums.size===6&&[1,2,3,4,5,6].every(x=>nums.has(x))&&
+     rows.every(x=>['first_place_rate_pct','second_place_rate_pct','third_place_rate_pct','top3_rate_pct','average_st','sample_n'].every(k=>x[k]===null))&&
+     r.source_url==='https://www.boatrace.jp/owpc/pc/data/racersearch/course?toban='+n&&r.predeadline_confirmed===false&&
+     Array.isArray(r.no_data_fields)&&r.no_data_fields.length===2&&r.no_data_fields.includes('top3_rate_pct')&&r.no_data_fields.includes('average_st');
+    if(noData){out('individual_course_performance.no_data_displayed','公式ページの1〜6コースに数値なし表示（選手アプリ取得・参考）。数値・期間・母数は未確認。','review','reference_only',frame);continue;}
+    if(noDataClaim)out('individual_course_performance.no_data_displayed','データなしの申告と原本の構造が一致しません。通常の未確認として扱います。','review','unconfirmed',frame);
     if(!rows.length||rows.some(x=>!Number.isInteger(x?.sample_n??x?.sample_count)||(x.sample_n??x.sample_count)<0))out('individual_course_performance.sample_n','コース別成績の集計母数に未確認があります。','review','unconfirmed',frame);
     const rates=['first_place_rate_pct','second_place_rate_pct','third_place_rate_pct'];
     if(rows.some(x=>rates.some(k=>!finite(x?.[k],0,100))))out('individual_course_performance.rates','コース別の1・2・3着率に空欄または範囲外があります。','review','unconfirmed',frame);
@@ -568,7 +579,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.9',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.10',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   original_exhibition_audit:b.slots.get('exhibition')?.audit.originalAudit??null,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
@@ -581,7 +592,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.2.9',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.2.10',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
@@ -687,7 +698,7 @@ function showTopCheck(board){
  const displayExpected=6-absent;
  const keys=odds?.unread_combinations?.slice(0,3)??[];
  const groups=[
-  line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走'+(athlete.app_version==='1.0.80'?' ／ 基礎成績 '+basicRows+'/6艇（収録）':''):'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
+  line('athlete','選手・今節',state(crew,6),athlete?'選手 '+crew+'/6人 ／ 今節 '+runs+'走'+(['1.0.80','1.0.81'].includes(athlete.app_version)?' ／ 基礎成績 '+basicRows+'/6艇（収録）':''):'未受信',cuts('athlete',athlete?'目視照合・全走の網羅性は詳細へ':'')),
   line('athlete','個人コース別',state(courses,6),athlete?courses+'/6人':'未受信',cuts('athlete',courses?'母数・集計期間は詳細へ':'')),
   line('past_three','選手の過去3節',state(pastN,6),past||athlete?.past_three?'3節あり '+pastN+'/6人':'未受信',cuts('past_three',pastN?'各走のST・進入は別に確認':'')),
   line('motor','モーター使用履歴',official===18?'good':official||candidates||history?.not_applicable_meetings?'review':'missing',history?Watch.motorCoverageCaption(history):'未受信',cuts('motor',history?.opening_day_no_prior_history?'新モーターの初日なので前節なし':history?.opening_meeting_no_prior_history?'新モーターの初節なので前節なし':candidates?'参考候補の締切前掲載は未確認':'')),
