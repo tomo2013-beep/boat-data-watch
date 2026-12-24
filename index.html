@@ -25,7 +25,7 @@
 .quick177 small{display:block;color:#384b5a;line-height:1.4;margin-top:3px}
 
 </style></head><body><main>
-<header><small>競艇データ監視室 · v0.2.10</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
+<header><small>競艇データ監視室 · v0.2.11</small><h1>BOAT DATA WATCH</h1><p>集めた調査JSONを、工程実行管理室へ渡す前に点検。</p></header>
 <section aria-labelledby="accept"><h2 id="accept"><span class="step">1.</span> JSONを読み込む</h2>
 <p class="faint">選手・モーター・気象／水面・オッズをまとめて選べます。監視室の途中保存JSONも、ここから読み込めます。</p>
 <details id="targetPanel"><summary>別レースの混入を防ぐ（任意）</summary>
@@ -211,11 +211,13 @@ function originalTimingAudit025(d){
  const status=['unsupported','pending','loading','current_day_only','fetch_error','identity_mismatch'].includes(a.status)?a.status:'unconfirmed';
  return {...out,status};
  }
- const i=d.race_identity,code=i?.venue_code,hosts={'15':'www.marugameboat.jp','13':'www.boatrace-amagasaki.jp','14':'www.n14.jp','20':'www.wmb.jp','19':'www.boatrace-shimonoseki.jp','01':'www.kiryu-kyotei.com','18':'www.boatrace-tokuyama.jp','24':'www.omurakyotei.jp','09':'www.boatrace-tsu.com','08':'www.boatrace-tokoname.jp','06':'www.boatrace-hamanako.jp','11':'www.boatrace-biwako.jp','07':'www.gamagori-kyotei.com','23':'www.boatrace-karatsu.jp','21':'www.boatrace-ashiya.com','16':'www.kojimaboat.jp'};
+ const i=d.race_identity,code=i?.venue_code,hosts={'02':'www.boatrace-toda.jp','10':'www.mikuniks-web.jp','15':'www.marugameboat.jp','13':'www.boatrace-amagasaki.jp','14':'www.n14.jp','20':'www.wmb.jp','19':'www.boatrace-shimonoseki.jp','01':'www.kiryu-kyotei.com','18':'www.boatrace-tokuyama.jp','24':'www.omurakyotei.jp','09':'www.boatrace-tsu.com','08':'www.boatrace-tokoname.jp','06':'www.boatrace-hamanako.jp','11':'www.boatrace-biwako.jp','07':'www.gamagori-kyotei.com','23':'www.boatrace-karatsu.jp','21':'www.boatrace-ashiya.com','16':'www.kojimaboat.jp'};
  const expected=6-list(d.racers).filter(r=>exhibitionAbsent024(d,r)).length;out.coverage.expected=expected;
  let correctSource=false;
  try{const u=new URL(a.source_url),p=u.searchParams;correctSource=u.protocol==='https:'&&u.hostname===hosts[code]&&!u.username&&!u.password&&!u.port&&!u.hash&&
-  (code==='01'?u.pathname==='/modules/yosou/cyokuzen.php'&&[...p].length===3&&['day','race','if'].every(k=>p.getAll(k).length===1)&&p.get('day')===i.race_date_jst.replaceAll('-','')&&p.get('race')===String(i.race_number)&&p.get('if')==='1':
+  (code==='02'?u.pathname==='/xml/kaisai/'+i.race_date_jst.replaceAll('-','')+'/race_table_original_'+pad(i.race_number)+'.xml'&&!u.search&&a.roster_source_url==='https://www.boatrace-toda.jp/xml/kaisai/'+i.race_date_jst.replaceAll('-','')+'/race_table_'+pad(i.race_number)+'.xml'&&a.identity_method==='dated_roster_xml_and_all_six_names_registration_standard_timing':
+   code==='10'?u.pathname==='/races/'+i.race_number&&!u.search&&a.source_day_scope==='current_day_only'&&String(a.retrieved_at_jst).slice(0,10)===i.race_date_jst&&a.source_race_date_jst===i.race_date_jst&&a.source_race_number===i.race_number&&a.identity_method==='current_day_month_day_weekday_race_cutoff_all_six_names_registration_desktop_mobile'&&a.source_standard_timing_not_provided===true:
+   code==='01'?u.pathname==='/modules/yosou/cyokuzen.php'&&[...p].length===3&&['day','race','if'].every(k=>p.getAll(k).length===1)&&p.get('day')===i.race_date_jst.replaceAll('-','')&&p.get('race')===String(i.race_number)&&p.get('if')==='1':
    code==='18'?u.pathname==='/tenji-keisoku/sp/'&&[...p].length===2&&['day','race'].every(k=>p.getAll(k).length===1)&&p.get('day')===i.race_date_jst.replaceAll('-','')&&p.get('race')===pad(i.race_number):
    code==='24'?u.pathname==='/yosou/sp/syussou/'&&[...p].length===3&&['day','odds','race'].every(k=>p.getAll(k).length===1)&&p.get('day')===i.race_date_jst.replaceAll('-','')&&p.get('odds')==='2'&&p.get('race')===pad(i.race_number):
    code==='09'?u.pathname==='/modules/yosou/group-tenji.php'&&[...p].length===7&&['type','day','race','kind','replayrace','replayday','if'].every(k=>p.getAll(k).length===1)&&p.get('type')==='group-tenji'&&p.get('day')===i.race_date_jst.replaceAll('-','')&&p.get('race')===String(i.race_number)&&p.get('kind')==='1'&&p.get('replayrace')===''&&p.get('replayday')===p.get('day')&&p.get('if')==='1':
@@ -230,14 +232,15 @@ function originalTimingAudit025(d){
  const retrieved=stamp(a.retrieved_at_jst),base=stamp(d.retrieved_at_jst),exported=stamp(d.exported_at??d.created_at_jst);
  if(retrieved===null||base===null||exported===null||retrieved<base||retrieved>exported||a.scheduled_deadline_jst!==d.deadline_jst)return {...out,status:'invalid'};
  if(!['complete_reference','complete_available_reference','partial'].includes(a.status))return {...out,status:a.status};
- if(code==='01'?(JSON.stringify(a.source_metric_scope)!=='["half_lap","turning","straight"]'||a.status==='complete_reference'||a.date_in_response_verified!==false||a.identity_method!=='requested_date_url_plus_all_six_registration_standard_st_course'):['13','18'].includes(code)?(JSON.stringify(a.source_metric_scope)!=='["lap","turning"]'||a.status==='complete_reference'):(a.source_metric_scope!=null||a.status==='complete_available_reference'))return {...out,status:'invalid'};
+ if(code==='10'?(JSON.stringify(a.source_metric_scope)!=='["half_lap","turning","straight"]'||a.status==='complete_reference'||a.date_in_response_verified!==false):code==='01'?(JSON.stringify(a.source_metric_scope)!=='["half_lap","turning","straight"]'||a.status==='complete_reference'||a.date_in_response_verified!==false||a.identity_method!=='requested_date_url_plus_all_six_registration_standard_st_course'):['13','18'].includes(code)?(JSON.stringify(a.source_metric_scope)!=='["lap","turning"]'||a.status==='complete_reference'):(a.source_metric_scope!=null||a.status==='complete_available_reference'))return {...out,status:'invalid'};
  const rows=list(a.rows);
  if(rows.length>expected||new Set(rows.map(r=>r?.frame)).size!==rows.length||a.coverage?.expected!==expected)return {...out,status:'invalid'};
- const match=rows.every(r=>{const b=list(d.racers).find(x=>x.frame===r.frame);return b&&!exhibitionAbsent024(d,b)&&reg(b.registration_number)===reg(r.registration_number)&&normalizeName(b.name)===normalizeName(r.name)&&finite(r.standard_exhibition_time_seconds,1,99)&&r.standard_exhibition_time_seconds===b.exhibition_time_seconds&&
+ const match=rows.every(r=>{const b=list(d.racers).find(x=>x.frame===r.frame);return b&&!exhibitionAbsent024(d,b)&&reg(b.registration_number)===reg(r.registration_number)&&normalizeName(b.name)===normalizeName(r.name)&&(code==='10'?r.standard_exhibition_time_seconds===null&&finite(b.exhibition_time_seconds,1,99)&&b.exhibition_course!=null&&b.exhibition_st!=null:finite(r.standard_exhibition_time_seconds,1,99)&&r.standard_exhibition_time_seconds===b.exhibition_time_seconds)&&
  [['lap_time_seconds',20,80],['turning_time_seconds',0.5,30],['straight_time_seconds',0.5,30]].every(([k,min,max])=>r[k]===null||finite(r[k],min,max));});
  if(!match)return {...out,status:'invalid'};
  for(const [k,field] of [['lap','lap_time_seconds'],['turning','turning_time_seconds'],['straight','straight_time_seconds']])out.coverage[k]=rows.filter(r=>r[field]!==null).length;
  out.coverage.complete=rows.filter(r=>r.lap_time_seconds!==null&&r.turning_time_seconds!==null&&r.straight_time_seconds!==null).length;
+ if(code==='10'){if(expected!==6||rows.length!==6||rows.some(r=>r.lap_time_seconds!==null||(r.half_lap_time_seconds!==null&&!finite(r.half_lap_time_seconds,8,40))))return {...out,status:'invalid'};out.coverage.half_lap=rows.filter(r=>r.half_lap_time_seconds!==null).length;out.coverage.available_complete=rows.filter(r=>r.half_lap_time_seconds!==null&&r.turning_time_seconds!==null&&r.straight_time_seconds!==null).length;out.source_metric_scope=['half_lap','turning','straight'];out.date_in_response_verified=false;if(a.status==='complete_available_reference'&&out.coverage.available_complete!==expected)return {...out,status:'invalid'};}
  if(code==='01'){const stKey=v=>{const m=/^([FL]?)(?:0?\.(\d{1,3})|1\.(0{1,3}))$/.exec(String(v??'').normalize('NFKC').trim().toUpperCase());return m?m[1]+String(m[2]?Number('0.'+m[2]):1):null};if(expected!==6||rows.length!==6||rows.some(r=>{const b=list(d.racers).find(x=>x.frame===r.frame);return r.lap_time_seconds!==null||(r.half_lap_time_seconds!==null&&!finite(r.half_lap_time_seconds,8,40))||r.exhibition_course_source!==b.exhibition_course||!stKey(r.exhibition_st_source)||stKey(r.exhibition_st_source)!==stKey(b.exhibition_st_raw)}))return {...out,status:'invalid'};out.coverage.half_lap=rows.filter(r=>r.half_lap_time_seconds!==null).length;out.coverage.available_complete=rows.filter(r=>r.half_lap_time_seconds!==null&&r.turning_time_seconds!==null&&r.straight_time_seconds!==null).length;out.source_metric_scope=['half_lap','turning','straight'];out.date_in_response_verified=false;if(a.status==='complete_available_reference'&&out.coverage.available_complete!==expected)return {...out,status:'invalid'};}
  if(['13','18'].includes(code)){if(rows.some(r=>r.straight_time_seconds!==null))return {...out,status:'invalid'};out.coverage.available_complete=rows.filter(r=>r.lap_time_seconds!==null&&r.turning_time_seconds!==null).length;out.source_metric_scope=['lap','turning'];if(a.status==='complete_available_reference'&&out.coverage.available_complete!==expected)return {...out,status:'invalid'};}
  if(Object.keys(out.coverage).some(k=>a.coverage?.[k]!==out.coverage[k])||a.status==='complete_reference'&&out.coverage.complete!==expected)return {...out,status:'invalid'};
@@ -579,7 +582,7 @@ function reviewMemo(b,q=reviewQueue(b)){
 function output(b,partial,now=Date.now()){
  if(!b.id||!Object.keys(b.sources).length||b.block||b.needs&&!partial)return null;
  const u=Object.values(b.sources).find(x=>x.source_url)?.source_url??null, day=dateOf(b.id);
- return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.10',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
+ return {schema:'boat-data-watch-handoff/1.0',handoff_metadata_version:'1.0',app_version:'0.2.11',data_type:'research',handling:'reference_only',source_app:'BOAT DATA WATCH｜競艇データ監視室',destination:'競艇データ分析・要約室',race_id:b.id,race_identity:{race_id:b.id,race_date_jst:day,venue_code:b.id.slice(9,11),race_number:+b.id.slice(-2),official_race_url:u},
   deadline_jst:b.dl===null?null:jst(b.dl),created_at_jst:jst(now),audit_at_jst:jst(now),racers:b.crew,formal_audit_complete:false,pre_race_use_verified:false,do_not_fill_missing:true,
   original_exhibition_audit:b.slots.get('exhibition')?.audit.originalAudit??null,
   handoff_status:b.needs?'一部未確認で引継ぎ':'引継ぎ可能',source_status:b.availability,embedded_source_status:b.embedded,source_inventory:b.sources,missing_sources:Object.keys(b.availability).filter(x=>b.availability[x]==='missing'),reinvestigation_needed:b.needs,reinvestigation_queue:reviewQueue(b),issues:b.issues,motor_history_coverage:b.motorHistory,
@@ -592,7 +595,7 @@ function output(b,partial,now=Date.now()){
 }
 const draftSchema='boat-data-watch-draft/1.0', limit=8*1024*1024;
 function draft(races,id,now=Date.now()){
- return {schema:draftSchema,app_version:'0.2.10',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
+ return {schema:draftSchema,app_version:'0.2.11',purpose:'local_resume_only',saved_at_jst:jst(now),selected_race_id:id,
   races:[...races].map(([race,g])=>({race_id:race,slots:[...g.records].map(([type,s])=>({type,selected:s.current,revisions:s.revisions.map(r=>({
    file:r.file,received_at_jst:r.received_at_jst,original_json_text:r.raw
   }))}))}))};
